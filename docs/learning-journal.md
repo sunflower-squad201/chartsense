@@ -22,6 +22,9 @@
 - Ran offline checks using the installed SDK and an in-memory HTTP transport. Verified the V2 URL, authentication header with a test value, ordered message roles, output limit, and explicit JSON `null` for `reasoning_effort`. The script handled a fixture answer, empty choices, blank content, an HTTP 403, an HTTP 429, a network failure, and missing local credentials. These checks used zero live requests.
 - Running the script directly exited `2` because `SARVAM_API_KEY` was unavailable. No live response was received. Next checkpoint is one live call with a locally provisioned key and a nonempty answer.
 - Retried the direct command after local setup was reported. It again exited `2` before contacting Sarvam. A path-only diagnostic found no `.env` at the repository root, workspace root, or in `backend/`, and no credential in the process environment. The experiment reads `.env` from the repository root regardless of the shell's working directory.
+- An authenticated call returned HTTP 200, one choice, `finish_reason=length`, 568 total tokens, and empty visible content at the 500-token completion limit. Increased the limit to 2,000 and added the optional reasoning-token count to the diagnostic output. An HTTP 200 alone does not satisfy the experiment gate.
+- The retry returned HTTP 200 from `sarvam-105b`, one choice, `finish_reason=stop`, 1,086 total tokens, and 953 reasoning tokens. The visible answer explained the open and close of a fictional bullish candlestick. The command exited `0`, satisfying the live gate. Reasoning tokens were reported even though the script passed `reasoning_effort=None`.
+- A working copy of `.env.example` briefly contained a key. Checked the index and reachable local template history for nonempty values, then moved the value to the ignored `.env` and restored the tracked placeholder. The checks found no key in those template revisions.
 
 ## Phase E · Backend gate
 

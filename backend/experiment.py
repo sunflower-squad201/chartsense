@@ -41,7 +41,7 @@ def main() -> int:
                     "In two sentences, explain what those prices describe on a candlestick.",
                 },
             ],
-            max_tokens=500,
+            max_tokens=2000,
             reasoning_effort=None,
             stream=False,
             request_options={"max_retries": 0},
@@ -65,12 +65,14 @@ def main() -> int:
     response = raw.data
     choice = response.choices[0] if response.choices else None
     usage = response.usage
+    token_details = usage.completion_tokens_details if usage else None
     metadata = {
         "status_code": raw.status_code,
         "model": response.model,
         "choice_count": len(response.choices or []),
         "finish_reason": choice.finish_reason if choice else None,
         "total_tokens": usage.total_tokens if usage else None,
+        "reasoning_tokens": token_details.reasoning_tokens if token_details else None,
     }
     raw.close()
     print(json.dumps(metadata, indent=2).replace(api_key, "[redacted]"), flush=True)

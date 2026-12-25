@@ -48,15 +48,15 @@ If you use a local file, run `umask 077` in a subshell to restrict permissions f
 (umask 077 && cp -n .env.example .env)
 ```
 
-Open `.env` locally and add your Sarvam key after `SARVAM_API_KEY=`. An existing process environment variable takes precedence. Run the experiment from the repository root. It makes one request if a key is available and sets an explicit timeout and output token limit.
+Open `.env` locally and add your Sarvam key after `SARVAM_API_KEY=`. Leave the value empty in `.env.example`, which is tracked. An existing process environment variable takes precedence. Run the experiment from the repository root. It makes one request if a key is available, sets a timeout, and caps the completion at 2,000 tokens to leave room for reasoning if the provider enables it.
 
 ```sh
 .venv/bin/python backend/experiment.py
 ```
 
-The official SDK sends the key as the `api-subscription-key` header to `POST https://api.sarvam.ai/v2/chat/completions`. The JSON body specifies `model: "sarvam-105b"` and the ordered `messages` list. The `system` message defines the instructor's role and educational scope. The `user` message supplies a fictional chart question. `reasoning_effort=None` requests reasoning off as described in the model docs, and `stream=False` requests one completed JSON response.
+The official SDK sends the key as the `api-subscription-key` header to `POST https://api.sarvam.ai/v2/chat/completions`. The JSON body specifies `model: "sarvam-105b"` and the ordered `messages` list. The `system` message defines the instructor's role and educational scope. The `user` message supplies a fictional chart question. `reasoning_effort=None` sends JSON `null`. The model docs describe this as disabling reasoning, but the verified live response still reported reasoning tokens. `stream=False` requests one completed JSON response.
 
-The SDK's `with_raw_response.completions_v2()` variant uses the same V2 operation as `client.chat.completions_v2()` and also exposes HTTP status. The script prints selected metadata from the wrapper and parsed data, covering the returned model, choice count, finish reason, and total token usage. It extracts the answer from `choices[0].message.content`. Diagnostics omit headers, provider error bodies, and reasoning traces.
+The SDK's `with_raw_response.completions_v2()` variant uses the same V2 operation as `client.chat.completions_v2()` and also exposes HTTP status. The script prints selected metadata from the wrapper and parsed data, covering the returned model, choice count, finish reason, total token usage, and reasoning-token count when available. It extracts the answer from `choices[0].message.content`. Diagnostics omit headers, provider error bodies, and reasoning traces.
 
 | Outcome | What to look for |
 | --- | --- |

@@ -135,3 +135,37 @@ def detect_language(text: str, *, transport: Optional[httpx.BaseTransport] = Non
     code = getattr(response, "language_code", None)
     return code if code in LANGUAGES else None
 
+
+STT_MODEL = "saaras:v4"
+AUDIO_CODECS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/x-wav": "wav"}
+
+
+def transcribe_audio(
+    audio: bytes, content_type: str, language: Optional[str] = None, *, transport: Optional[httpx.BaseTransport] = None,
+) -> Tuple[str, Optional[str]]:
+    """Speech to text with Saaras. Returns (transcript, language code or None).
+
+    Saaras detects the language itself; a hint is passed only when the learner chose one by hand,
+    because short clips are hard to detect.
+    """
+    base = content_type.split(";")[0].strip().lower()
+    codec = AUDIO_CODECS.get(base)
+    if codec is None:
+        raise ProviderError("unsupported_audio", "That audio format is not supported.")
+    key = api_key()
+    http_client, client = _client(key, transport)
+    options = {"language_code": language} if language in LANGUAGES else {}
+    try:
+        response = client.speech_to_text.transcribe(
+            file=(f"speech.{codec}", audio, base), model=STT_MODEL, mode="transcribe",
+            input_audio_codec=codec, request_options={"max_retries": 1, "timeout_in_seconds": 30}, **options,
+        )
+    except (ApiError, httpx.TimeoutException, httpx.RequestError, ValueError, AttributeError, TypeError) as error:
+        raise provider_error(error) from None
+    finally:
+        http_client.close()
+    transcript = getattr(response, "transcript", None)
+    if not isinstance(transcript, str):
+        raise ProviderError("provider_payload", "Sarvam returned no transcript.")
+    code = getattr(response, "language_code", None)
+    return transcript.strip().replace(key, "[redacted]"), code if code in LANGUAGES else None

@@ -37,7 +37,7 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
         <h1>{t('What shall we practise today?')}</h1>
         <p className="sub">{t("You don't need to know where to start.")}</p>
         <form className="composer" onSubmit={(e) => { e.preventDefault(); void find(); }}>
-          <textarea id="difficulty" rows={1} value={text} aria-label="Tell me what you're struggling with" dir="auto" placeholder={t(voice.listening ? 'Listening…' : "Tell me what you're struggling with, in any language")}
+          <textarea id="difficulty" rows={1} value={text} aria-label="Tell me what you're struggling with" dir="auto" placeholder={t(voice.busy ? 'Writing down what you said…' : voice.listening ? 'Listening… press Stop when done' : "Tell me what you're struggling with, in any language")}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void find(); } }} />
           <div className="composer-row">
             <LanguageMenu />
@@ -69,7 +69,7 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
           </article>
         ))}
       </section>
-      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles. {usesLiveInstructor ? 'Questions, translation and language detection use Sarvam; the guided steps are scripted.' : 'The instructor is scripted.'} Microphone input uses browser speech recognition when supported.</p>}
+      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles. {usesLiveInstructor ? 'Questions, translation and language detection use Sarvam; the guided steps are scripted.' : 'The instructor is scripted.'} {usesLiveInstructor ? 'Speech is written down by Sarvam Saaras.' : 'Microphone input uses browser speech recognition when supported.'}</p>}
     </main>
   );
 }

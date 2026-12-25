@@ -10,13 +10,13 @@ interface Props {
 export function SpokenField({ id, label, value, placeholder, rows = 2, onChange, onSubmit }: Props) {
   const { t, language } = useLanguage();
   // The browser needs to be told the language. Sarvam will detect it instead.
-  const { listening, problem, toggle } = useDictation(value, onChange, language.code);
+  const { listening, busy, problem, toggle } = useDictation(value, onChange, language.code);
   return (
     <div className={`field${listening ? ' listening' : ''}`}>
       <label htmlFor={id}>{t(label)}</label>
       <div className="field-box">
         <textarea
-          id={id} rows={rows} value={value} dir="auto" placeholder={t(listening ? 'Listening…' : placeholder ?? '')}
+          id={id} rows={rows} value={value} dir="auto" placeholder={t(busy ? 'Writing down what you said…' : listening ? 'Listening… press Stop when done' : placeholder ?? '')}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && onSubmit) { e.preventDefault(); onSubmit(); } }}
         />

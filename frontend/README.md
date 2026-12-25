@@ -73,9 +73,11 @@ Three rules the backend needs to keep:
 
 ## Voice
 
-`src/voice/useVoice.ts` uses the browser's own speech recognition and speech synthesis as a stand-in.
-Some browsers, Chrome among them, may send audio to their own speech service. Replace the two hook bodies to move to
-your backend's speech endpoints. Speech always lands as editable text and is never submitted by itself.
+`src/voice/useVoice.ts`: with the backend connected, the microphone records with `MediaRecorder` (up to 28 seconds;
+press Stop when done) and `/api/transcribe` sends it to Sarvam Saaras, which works in any browser and all 23 languages
+and switches the interface to the language it hears. Without the backend it falls back to the browser's own speech
+recognition, where one exists. Read-aloud still uses browser speech synthesis. Speech always lands as editable text and
+is never submitted by itself.
 
 ## Map
 

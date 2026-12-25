@@ -2,11 +2,12 @@
 
 from typing import Annotated, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .market_api import router as market_router
-from .sarvam_language import LANGUAGES, detect_language, translate_texts
+from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcribe_audio, translate_texts
 from .sarvam_provider import ProviderError, generate_reply
 
 app = FastAPI(title="ChartSense")
@@ -14,6 +15,7 @@ app.include_router(market_router)
 
 PROVIDER_HTTP_STATUS = {
     "not_configured": 503,
+    "unsupported_audio": 415,
     "provider_credits": 503,
     "provider_rate_limit": 503,
     "provider_timeout": 504,
@@ -151,3 +153,33 @@ def detect(request: DetectRequest) -> DetectResponse:
     except ProviderError as error:
         raise provider_failure(error) from None
 
+
+MAX_AUDIO_BYTES = 2_000_000  # Saaras REST takes up to 30 seconds; compressed browser audio is far smaller.
+
+
+class TranscribeResponse(BaseModel):
+    transcript: str
+    language: Optional[str]
+
+
+@app.post("/api/transcribe")
+async def transcribe(request: Request, language: Optional[LanguageCode] = Query(default=None)) -> TranscribeResponse:
+    """Raw audio body from the browser recorder, with its Content-Type. Nothing is stored."""
+    content_type = request.headers.get("content-type", "")
+    if content_type.split(";")[0].strip().lower() not in AUDIO_CODECS:
+        raise HTTPException(status_code=415, detail={"code": "unsupported_audio", "message": "Send webm, ogg, mp4, mp3 or wav audio."})
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail={"code": "audio_too_long", "message": "Keep it under 30 seconds."})
+    audio = bytearray()
+    async for chunk in request.stream():
+        audio.extend(chunk)
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail={"code": "audio_too_long", "message": "Keep it under 30 seconds."})
+    if len(audio) < 200:
+        raise HTTPException(status_code=422, detail={"code": "audio_empty", "message": "No audio was recorded."})
+    try:
+        text, code = await run_in_threadpool(transcribe_audio, bytes(audio), content_type, language)
+    except ProviderError as error:
+        raise provider_failure(error) from None
+    return TranscribeResponse(transcript=text, language=code)

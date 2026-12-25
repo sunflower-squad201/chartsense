@@ -15,7 +15,8 @@ ChartSense is a scenario-based market education simulator. A beginner picks a qu
 | Mayura (`mayura:v1`, classic colloquial) | `POST /api/translate` for English plus 10 Indic languages | Live, cached in `backend/.cache/` |
 | Sarvam Translate (`sarvam-translate:v1`) | `POST /api/translate` for the other 12 languages, and as Mayura's fallback | Live, cached |
 | Text language identification | `POST /api/detect-language`, switches the interface to the learner's language | Live |
-| Saaras speech-to-text, Bulbul voice | Microphone and instructor voice | Planned. The prototype uses browser speech |
+| Saaras speech-to-text (`saaras:v4`) | `POST /api/transcribe`: the microphone records in the browser and Saaras writes it down, detecting the language | Live |
+| Bulbul voice | Instructor read-aloud | Planned. The prototype uses browser speech synthesis |
 
 The Sarvam key lives in the root `.env` (`SARVAM_API_KEY`, see `.env.example`) and never reaches the browser.
 

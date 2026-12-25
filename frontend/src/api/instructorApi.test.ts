@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInstructorClient, type InstructorContext, type LiveServices } from './instructorApi';
+import { createInstructorClient, createLiveServices, type InstructorContext, type LiveServices } from './instructorApi';
 import { createMockApi } from './mockApi';
 import { ceilingEndings, ceilingHistory, CEILING_FROM, reversalEndings, reversalHistory } from '../mock/series';
 import { turnsNear } from '../mock/coach';
 
 const services = (over: Partial<LiveServices> = {}): LiveServices => ({
+  transcribe: vi.fn().mockResolvedValue({ transcript: 'hello' }),
   ask: vi.fn().mockResolvedValue('From Sarvam'),
   translate: vi.fn(async (texts: string[], to: string) => texts.map((x) => `[${to}] ${x}`)),
   languages: vi.fn().mockResolvedValue(['en-IN', 'hi-IN', 'ta-IN']),
@@ -119,7 +120,7 @@ describe('the invisible ceiling lesson', () => {
 
 describe('contexts fit the backend limits', () => {
   it('keeps every lesson description within 600 characters', async () => {
-    const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN') };
+    const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN'), transcribe: vi.fn() };
     const api = createMockApi(0, live);
     await api.matchDifficulty('What is a candle');
     for (const id of ['role-reversal', 'support-resistance'] as const) await api.ask((await api.startSession(id)).id, 'why?');
@@ -128,5 +129,24 @@ describe('contexts fit the backend limits', () => {
       expect((ctx as InstructorContext).visible_candles.length).toBeLessThanOrEqual(60);
     }
     expect(live.ask).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('speech to text', () => {
+  it('posts the recorded audio as-is and returns the transcript and language', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ transcript: 'कैंडल क्या है', language: 'hi-IN' }), { status: 200 }));
+    const audio = new Blob([new Uint8Array(2000)], { type: 'audio/webm;codecs=opus' });
+    const out = await createLiveServices('', fetcher as unknown as typeof fetch).transcribe(audio);
+    expect(out).toEqual({ transcript: 'कैंडल क्या है', language: 'hi-IN' });
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/transcribe');
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('audio/webm;codecs=opus');
+    expect(init.body).toBe(audio);
+  });
+  it('passes a language hint only when given, and fails loudly on errors', async () => {
+    const fetcher = vi.fn(async () => new Response('{}', { status: 502 }));
+    const live = createLiveServices('', fetcher as unknown as typeof fetch);
+    await expect(live.transcribe(new Blob(['x'], { type: 'audio/webm' }), 'ta-IN')).rejects.toThrow('HTTP 502');
+    expect((fetcher.mock.calls[0] as unknown as [string])[0]).toBe('/api/transcribe?language=ta-IN');
   });
 });

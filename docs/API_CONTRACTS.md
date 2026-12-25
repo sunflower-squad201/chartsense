@@ -40,6 +40,7 @@ All three routes use the server-side Sarvam key and return `502`, `503` or `504`
 | `GET /api/languages` | none | `{"languages": [...]}`: the 23 codes the interface can use |
 | `POST /api/translate` | `{"texts": [...], "to": "ta-IN"}`, up to 100 texts of up to 1,000 characters | `{"texts": [...]}` in the same order |
 | `POST /api/detect-language` | `{"text": "..."}` | `{"language": "hi-IN"}`, or `null` if unsupported |
+| `POST /api/transcribe?language=` | Raw audio body (webm, ogg, mp4, mp3 or wav; under 2 MB, about 30 s), `Content-Type` set to its type. `language` only when the learner chose one by hand | `{"transcript": "...", "language": "hi-IN"}`. 413 too long, 415 wrong format, 422 empty. Audio is not stored |
 
 Translation uses Mayura in classic colloquial mode for the 11 languages it covers and Sarvam Translate for the rest. A result that contains markdown or is much longer than its source (a short label explained instead of translated) is retried with Sarvam Translate. A text that still fails comes back unchanged. If every text fails, the route returns an error. Results are cached in `backend/.cache/translations.json`, which Git ignores, so each string is translated once per language. Hinglish in Latin letters is detected as `hi-IN`.
 

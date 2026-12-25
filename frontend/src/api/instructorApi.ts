@@ -46,6 +46,8 @@ export interface LiveServices {
   languages(): Promise<string[]>;
   /** The language of something the learner typed or said, if Sarvam supports it. */
   detect(text: string): Promise<string | undefined>;
+  /** Recorded speech to text with Sarvam Saaras. `hint` only when the learner chose a language by hand. */
+  transcribe(audio: Blob, hint?: string): Promise<{ transcript: string; language?: string }>;
 }
 
 export function createLiveServices(baseUrl = '', fetcher: typeof fetch = fetch): LiveServices {
@@ -87,6 +89,23 @@ export function createLiveServices(baseUrl = '', fetcher: typeof fetch = fetch):
     async detect(text) {
       const { language } = await call('/api/detect-language', { text: text.slice(0, 2000) }, 10_000);
       return typeof language === 'string' ? language : undefined;
+    },
+    async transcribe(audio, hint) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45_000);
+      try {
+        const query = hint ? `?language=${encodeURIComponent(hint)}` : '';
+        const response = await fetcher(`${root}/api/transcribe${query}`, {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': audio.type || 'audio/webm', Accept: 'application/json' }, body: audio,
+        });
+        if (!response.ok) throw new Error(`/api/transcribe failed (HTTP ${response.status}).`);
+        const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!data || typeof data.transcript !== 'string') throw new Error('Transcription sent an unexpected reply.');
+        return { transcript: data.transcript, language: typeof data.language === 'string' ? data.language : undefined };
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }

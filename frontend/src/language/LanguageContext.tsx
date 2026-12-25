@@ -7,6 +7,8 @@ interface Value {
   language: Language;
   /** Languages the connected backend can answer in. */
   ready: string[];
+  /** True once the learner chose a language by hand. */
+  chosen: boolean;
   /** The learner chose a language by hand, which wins over detection from then on. */
   choose(code: string): void;
   /** The backend recognised the language of something the learner said or typed. */
@@ -46,6 +48,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Value>(() => ({
     language: languages.find((l) => l.code === code) ?? languages[0],
     ready,
+    chosen: byHand.current,
     choose: (c) => { byHand.current = true; change(c); },
     heard: (c) => { if (c && !byHand.current && ready.includes(c)) change(c); },
     t: (text) => {

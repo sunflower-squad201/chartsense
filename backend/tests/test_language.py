@@ -119,3 +119,43 @@ class LanguageTests(TestCase):
         r = self.client.post("/api/translate", json={"texts": ["Support", "Resistance"], "to": "ta-IN"})
         self.assertEqual(r.json(), {"texts": ["ஆதரவு", "Resistance"]})
         self.assertEqual(sorted(calls), ["mayura:v1", "mayura:v1", "sarvam-translate:v1", "sarvam-translate:v1"])
+
+    def test_transcribe_sends_audio_to_saaras_and_returns_language(self):
+        seen = {}
+
+        def handler(request):
+            seen["path"] = request.url.path
+            seen["body"] = request.content
+            return httpx.Response(200, json={"request_id": "x", "transcript": " कैंडल क्या है ", "language_code": "hi-IN"})
+
+        self.route(handler)
+        audio = b"\x1a\x45\xdf\xa3" + b"\0" * 500
+        r = self.client.post("/api/transcribe", content=audio, headers={"Content-Type": "audio/webm;codecs=opus"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"transcript": "कैंडल क्या है", "language": "hi-IN"})
+        self.assertEqual(seen["path"], "/speech-to-text")
+        self.assertIn(b"saaras:v4", seen["body"])
+        self.assertIn(audio, seen["body"])
+        self.assertNotIn(b'name="language_code"', seen["body"])
+
+    def test_transcribe_passes_a_chosen_language(self):
+        seen = {}
+
+        def handler(request):
+            seen["body"] = request.content
+            return httpx.Response(200, json={"request_id": "x", "transcript": "ok", "language_code": "ta-IN"})
+
+        self.route(handler)
+        r = self.client.post("/api/transcribe?language=ta-IN", content=b"\0" * 500, headers={"Content-Type": "audio/webm"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(b"ta-IN", seen["body"])
+
+    def test_transcribe_rejects_bad_input_and_hides_the_key(self):
+        self.assertEqual(self.client.post("/api/transcribe", content=b"\0" * 500, headers={"Content-Type": "text/plain"}).status_code, 415)
+        self.assertEqual(self.client.post("/api/transcribe", content=b"\0" * 10, headers={"Content-Type": "audio/webm"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/transcribe", content=b"\0" * 2_000_001, headers={"Content-Type": "audio/webm"}).status_code, 413)
+        self.assertEqual(self.client.post("/api/transcribe?language=xx", content=b"\0" * 500, headers={"Content-Type": "audio/webm"}).status_code, 422)
+        self.route(lambda request: httpx.Response(500, json={"error": TEST_KEY}))
+        r = self.client.post("/api/transcribe", content=b"\0" * 500, headers={"Content-Type": "audio/webm"})
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn(TEST_KEY, r.text)

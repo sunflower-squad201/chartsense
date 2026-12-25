@@ -67,4 +67,42 @@ The SDK's `with_raw_response.completions_v2()` variant uses the same V2 operatio
 | Rate limit or missing credits | HTTP `429` or `402`, exit `1`. |
 | Timeout or network failure | Transport error, exit `1`. |
 
-FastAPI development starts after a live response with usable answer text. Sarvam's API is the external model endpoint. The subsequent ChartSense API will validate learner requests and return a smaller response tailored to the frontend, with the provider call and credential kept on the server.
+## Run the local backend
+
+The live experiment returned a nonempty answer. The application now exposes its own HTTP API. ChartSense accepts a learner message and returns `{"reply":"…"}`. Sarvam's external API receives the model name, messages, and server credential and returns a completion object. The server-side adapter translates between these contracts. Send only fictional examples during this milestone.
+
+Uvicorn imports `app` from `backend/app.py` and listens on loopback. Start it from the repository root.
+
+```sh
+.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal, `curl -i` shows HTTP headers and the response body. The health check works without a key and makes no provider call. Open `http://127.0.0.1:8000/docs` to inspect both routes in the generated interactive API docs.
+
+```sh
+curl -i http://127.0.0.1:8000/health
+```
+
+The instructor accepts one JSON field called `message`, trims surrounding whitespace, and requires 1–2,000 characters. The following command makes one live Sarvam call through the backend.
+
+```sh
+curl -i http://127.0.0.1:8000/instructor \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Explain what a candlestick body represents using fictional prices."}'
+```
+
+| Application status | Meaning |
+| --- | --- |
+| `200` | Healthy process or usable instructor reply. |
+| `422` | Invalid request body. The provider is never called for invalid input. |
+| `502` | Upstream connection, credential rejection, provider failure, unreadable response, or empty answer. |
+| `503` | Missing backend credential, provider credit issue, or provider rate limit. |
+| `504` | The provider request timed out. |
+
+Provider failures include a stable `detail.code` and a short message. Upstream headers and error bodies stay server-side.
+
+Run tests with Python's built-in test runner. FastAPI's `TestClient` exercises the HTTP routes in-process. The real SDK talks to an in-memory HTTPX transport with a fake key, so no account or credits are required.
+
+```sh
+.venv/bin/python -m unittest discover -s backend/tests -v
+```

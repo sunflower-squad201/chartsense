@@ -26,6 +26,9 @@
 - The retry returned HTTP 200 from `sarvam-105b`, one choice, `finish_reason=stop`, 1,086 total tokens, and 953 reasoning tokens. The visible answer explained the open and close of a fictional bullish candlestick. The command exited `0`, satisfying the live gate. Reasoning tokens were reported even though the script passed `reasoning_effort=None`.
 - A working copy of `.env.example` briefly contained a key. Checked the index and reachable local template history for nonempty values, then moved the value to the ignored `.env` and restored the tracked placeholder. The checks found no key in those template revisions.
 
-## Phase E · Backend gate
+## Phase E · Local application API
 
-- FastAPI implementation and automated backend tests are pending a successful live experiment.
+- After the successful standalone call, added FastAPI 0.128.8 and Uvicorn 0.39.0 using the existing environment as constraints. The resulting requirements match the installed versions and `pip check` passed.
+- `GET /health` reports process health independently of Sarvam. `POST /instructor` trims and validates a typed message, calls the server-side adapter, and returns a typed reply. The 2,000-character request limit and 2,000-token completion cap bound a single call. The adapter uses a timeout and zero automatic retries and translates provider failures into stable application errors.
+- The first offline test run found that the SDK wraps malformed JSON from a successful HTTP response in `ApiError` with the original 2xx status. Classified that case as an unreadable provider payload. The final suite passed all eight tests using an in-memory transport and no paid calls.
+- The restricted shell blocked the initial loopback bind. Retried with loopback access and started Uvicorn on a temporary port. Confirmed `/health` returned 200 with `{"status":"ok"}`, `/openapi.json` listed the instructor route, and a blank instructor request returned 422. Verified the successful instructor path through the offline route and SDK test. Stopped the temporary process after checking it.

@@ -84,7 +84,7 @@ button:disabled { cursor: default; }
 .pitch h1 { font-size: clamp(34px, 4.4vw, 58px); line-height: 1.02; font-weight: 720; letter-spacing: -.015em; text-align: center; text-wrap: balance; }
 .pitch .sub { text-align: center; color: var(--on-desk); font-size: 18px; margin: 10px 0 26px; }
 .composer { background: var(--paper); color: var(--ink); border-radius: 16px; padding: 6px 8px 8px; box-shadow: 0 0 0 1.5px var(--edge); }
-.composer:focus-within { box-shadow: 0 0 0 3px var(--learner); }
+.composer:focus-within { box-shadow: 0 0 0 3px var(--button); }
 .composer textarea { display: block; width: 100%; border: 0; outline: 0; background: none; resize: none; padding: 12px 12px 8px; font-size: 18px; line-height: 1.4; field-sizing: content; min-height: 62px; max-height: 8em; }
 .composer textarea::placeholder { color: var(--soft); opacity: 1; }
 .composer-row { display: flex; align-items: center; gap: 6px; }

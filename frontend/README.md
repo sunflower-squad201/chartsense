@@ -1,6 +1,6 @@
 # ChartSense frontend
 
-The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens the prototype lesson with its own synthetic candles and scripted instructor.
+The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens the prototype lesson with its own synthetic candles. Its guided steps are scripted; questions typed in **Ask** go to the Sarvam instructor through FastAPI.
 
 ```
 npm ci                # install the versions in package-lock.json
@@ -19,7 +19,9 @@ A beat with `ask` stops and hands over. After the last beat the learner draws a 
 Then the same chart replays with a different ending.
 
 One lesson is playable, role reversal. The other four are outlined on the entry screen. Questions go through
-`ask(sessionId, question)`; the mock knows a handful of beginner answers and never reveals hidden days.
+`ask(sessionId, question)`. The mock sends them to `POST /instructor` (`src/api/instructorApi.ts`) with the last 40 days
+on screen, the learner's line and their call, and never the hidden days. If that fails, it falls back to a handful of
+scripted beginner answers. Set `VITE_SARVAM_INSTRUCTOR=off` to use only those.
 
 ## Layout
 
@@ -57,9 +59,9 @@ or the rest of the week on 1W. A month is left out because the sample has about 
 
 ## Connecting the backend
 
-Start FastAPI as described in the [root README](../README.md). `src/api/marketApi.ts` requests canonical candles from `/api/market/candles`. In development Vite forwards that path to `http://127.0.0.1:8000` by default. To test against a different local backend, start Vite with `CHARTSENSE_MARKET_PROXY_TARGET=http://127.0.0.1:8011 npm run dev`. In a deployed setup, serve the API from the same origin or configure `VITE_API_BASE_URL` with an API origin that permits the frontend origin. Both are public routing configuration.
+Start FastAPI as described in the [root README](../README.md). `src/api/marketApi.ts` requests canonical candles from `/api/market/candles`. `src/api/instructorApi.ts` posts lesson questions to `/instructor`. In development Vite forwards both paths to `http://127.0.0.1:8000` by default. To test against a different local backend, start Vite with `CHARTSENSE_MARKET_PROXY_TARGET=http://127.0.0.1:8011 npm run dev`. In a deployed setup, serve the API from the same origin or configure `VITE_API_BASE_URL` with an API origin that permits the frontend origin. Both are public routing configuration.
 
-The scripted lesson still defaults to `createMockApi()`. Its separate `TrainerApi` HTTP adapter remains available via `VITE_LESSON_API_BASE_URL` for a server that implements the proposed endpoints in `src/api/httpApi.ts`. The current FastAPI app does not implement that lesson contract. A standalone single-file build can play the mock lesson without a backend. The market workspace requires the candles endpoint.
+The lesson still defaults to `createMockApi()`, with live Sarvam answers for questions only. Its separate `TrainerApi` HTTP adapter remains available via `VITE_LESSON_API_BASE_URL` for a server that implements the proposed endpoints in `src/api/httpApi.ts`. The current FastAPI app does not implement that lesson contract. A standalone single-file build can play the mock lesson without a backend. The market workspace requires the candles endpoint.
 
 Three rules the backend needs to keep:
 

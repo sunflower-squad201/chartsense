@@ -1,0 +1,137 @@
+"""Sarvam translation and language identification for the learner's interface and replies."""
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import logging
+from pathlib import Path
+from threading import Lock
+from typing import Dict, List, Optional, Tuple
+
+import httpx
+from sarvamai import SarvamAI
+from sarvamai.core.api_error import ApiError
+
+from .sarvam_provider import ProviderError, api_key, provider_error
+
+logger = logging.getLogger("uvicorn.error.chartsense.language")
+
+# Mayura is conversational and covers these eleven. Sarvam Translate covers all 22 Indic languages, formally.
+MAYURA = ("en-IN", "hi-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN")
+TRANSLATE_ONLY = (
+    "as-IN", "brx-IN", "doi-IN", "kok-IN", "ks-IN", "mai-IN", "mni-IN", "ne-IN", "sa-IN", "sat-IN", "sd-IN", "ur-IN",
+)
+LANGUAGES = MAYURA + TRANSLATE_ONLY
+SOURCE = "en-IN"
+
+CACHE_FILE = Path(__file__).with_name(".cache") / "translations.json"
+_lock = Lock()
+_cache: Optional[Dict[str, str]] = None
+
+
+def _key(to: str, text: str) -> str:
+    return f"{to}\u241f{text}"
+
+
+def _load() -> Dict[str, str]:
+    global _cache
+    if _cache is None:
+        try:
+            data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+            _cache = {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+        except (OSError, ValueError):
+            _cache = {}
+    return _cache
+
+
+def _save(cache: Dict[str, str]) -> None:
+    try:
+        CACHE_FILE.parent.mkdir(exist_ok=True)
+        tmp = CACHE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        tmp.replace(CACHE_FILE)
+    except OSError:
+        logger.warning("Translation cache could not be written.")
+
+
+def _client(key: str, transport: Optional[httpx.BaseTransport]) -> Tuple[httpx.Client, SarvamAI]:
+    http_client = httpx.Client(transport=transport, timeout=20.0, follow_redirects=False)
+    return http_client, SarvamAI(api_subscription_key=key, timeout=20.0, httpx_client=http_client)
+
+
+def _plausible(source: str, out: str) -> bool:
+    """Short labels sometimes come back explained rather than translated, with markdown. Reject those."""
+    return "**" not in out and "\n" not in out.strip() and len(out) <= 3 * len(source) + 30
+
+
+def _translate_one(client: SarvamAI, text: str, to: str) -> str:
+    attempts = []
+    if to in MAYURA:
+        attempts.append({"model": "mayura:v1", "mode": "classic-colloquial"})
+    # Sarvam Translate covers every language and keeps closer to the source; it is also Mayura's fallback.
+    attempts.append({"model": "sarvam-translate:v1"})
+    for options in attempts:
+        response = client.text.translate(
+            input=text, source_language_code="auto", target_language_code=to,
+            request_options={"max_retries": 1}, **options,
+        )
+        out = getattr(response, "translated_text", None)
+        if isinstance(out, str) and out.strip() and _plausible(text, out.strip()):
+            return out.strip()
+    raise ProviderError("provider_empty", "Sarvam returned no usable translation.")
+
+
+def translate_texts(texts: List[str], to: str, *, transport: Optional[httpx.BaseTransport] = None) -> List[str]:
+    """Translate interface or instructor text, in order. Cached across requests and restarts.
+
+    A text that fails comes back unchanged, so the interface shows English instead of breaking.
+    If every request fails, the error is raised so the client can tell Sarvam is unavailable.
+    """
+    if to == SOURCE or not texts:
+        return list(texts)
+    with _lock:
+        cache = _load()
+        missing = list(dict.fromkeys(t for t in texts if t.strip() and _key(to, t) not in cache))
+    if missing:
+        key = api_key()
+        http_client, client = _client(key, transport)
+        failures: List[ProviderError] = []
+
+        def work(text: str) -> Optional[str]:
+            try:
+                return _translate_one(client, text, to)
+            except (ApiError, ProviderError, httpx.TimeoutException, httpx.RequestError, ValueError, AttributeError, TypeError) as error:
+                failures.append(provider_error(error))
+                return None
+
+        try:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                results = list(pool.map(work, missing))
+        finally:
+            http_client.close()
+        done = {text: out for text, out in zip(missing, results) if out is not None}
+        if not done and failures:
+            raise failures[0]
+        if failures:
+            logger.warning("%s", json.dumps({"event": "translation_partial", "to": to, "failed": len(failures)}))
+        with _lock:
+            cache = _load()
+            cache.update({_key(to, text): out.replace(key, "[redacted]") for text, out in done.items()})
+            _save(cache)
+    with _lock:
+        cache = _load()
+        return [cache.get(_key(to, t), t) for t in texts]
+
+
+def detect_language(text: str, *, transport: Optional[httpx.BaseTransport] = None) -> Optional[str]:
+    """The learner's language code, or None if Sarvam cannot tell or does not support it."""
+    key = api_key()
+    http_client, client = _client(key, transport)
+    try:
+        response = client.text.identify_language(input=text[:1000], request_options={"max_retries": 0})
+    except (ApiError, httpx.TimeoutException, httpx.RequestError, ValueError, AttributeError, TypeError) as error:
+        raise provider_error(error) from None
+    finally:
+        http_client.close()
+    code = getattr(response, "language_code", None)
+    return code if code in LANGUAGES else None
+

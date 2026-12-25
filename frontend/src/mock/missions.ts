@@ -1,11 +1,11 @@
 import type { Mission, MissionId, MissionMatch } from '../api/types';
-import { previews, reversalHistory } from './series';
+import { ceilingHistory, previews, reversalHistory } from './series';
 
 export const missions: Mission[] = [
   {
     id: 'support-resistance', question: 'The invisible ceiling', topic: 'Support and resistance',
-    practice: 'Find heights where price has stopped more than once, and leave out the ones that only look tidy.',
-    preview: { candles: previews.range, covered: 12 }, playable: false,
+    practice: 'Starts from what a chart is. Watch price stop at the same height again and again, then take over and make the call when it comes back.',
+    preview: { candles: ceilingHistory, covered: 15 }, playable: true,
   },
   {
     id: 'role-reversal', question: 'Changing sides', topic: 'When a ceiling becomes a floor',

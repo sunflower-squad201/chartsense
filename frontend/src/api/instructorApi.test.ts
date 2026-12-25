@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInstructorClient, type InstructorContext } from './instructorApi';
+import { createInstructorClient, type InstructorContext, type LiveServices } from './instructorApi';
 import { createMockApi } from './mockApi';
-import { reversalEndings, reversalHistory } from '../mock/series';
+import { ceilingEndings, ceilingHistory, CEILING_FROM, reversalEndings, reversalHistory } from '../mock/series';
+import { turnsNear } from '../mock/coach';
 
+const services = (over: Partial<LiveServices> = {}): LiveServices => ({
+  ask: vi.fn().mockResolvedValue('From Sarvam'),
+  translate: vi.fn(async (texts: string[], to: string) => texts.map((x) => `[${to}] ${x}`)),
+  languages: vi.fn().mockResolvedValue(['en-IN', 'hi-IN', 'ta-IN']),
+  detect: vi.fn().mockResolvedValue('ta-IN'),
+  ...over,
+});
 const context: InstructorContext = { lesson: 'x', visible_candles: [], learner_level: null, learner_stance: null, days_uncovered_since_call: 0 };
 
 describe('instructor client', () => {
@@ -23,14 +31,14 @@ describe('instructor client', () => {
 
 describe('lesson questions with the live instructor', () => {
   it('sends only uncovered days and the learner call, never hidden ones', async () => {
-    const live = vi.fn().mockResolvedValue('From Sarvam');
+    const live = services();
     const api = createMockApi(0, live);
     const s = await api.startSession('role-reversal');
     await api.reviewLevel(s.id, 412);
     await api.commitView(s.id, { stance: 'holds', reason: '' });
     await api.uncoverNext(s.id);
-    await expect(api.ask(s.id, 'Why does the line matter?')).resolves.toMatchObject({ text: 'From Sarvam' });
-    const sent: InstructorContext = live.mock.calls[0][1];
+    await expect(api.ask(s.id, 'Why does the line matter?')).resolves.toMatchObject({ text: 'From Sarvam', language: 'ta-IN' });
+    const sent: InstructorContext = vi.mocked(live.ask).mock.calls[0][1];
     const lastSeen = reversalEndings.held[0].index;
     expect(sent.visible_candles.at(-1)!.day).toBe(lastSeen);
     expect(sent.visible_candles.every((c) => c.day <= lastSeen)).toBe(true);
@@ -40,9 +48,85 @@ describe('lesson questions with the live instructor', () => {
   });
   it('falls back to the scripted answer when the backend fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const api = createMockApi(0, vi.fn().mockRejectedValue(new Error('down')));
+    const api = createMockApi(0, services({ ask: vi.fn().mockRejectedValue(new Error('down')), detect: vi.fn().mockRejectedValue(new Error('down')) }));
     const s = await api.startSession('role-reversal');
     const r = await api.ask(s.id, 'What is a candle?');
     expect(r.text).toContain('Each bar is one day');
+    expect(r.language).toBe('en-IN');
+  });
+});
+
+describe('languages through Sarvam', () => {
+  it('lists the backend languages and falls back to English and Hindi', async () => {
+    await expect(createMockApi(0, services()).replyLanguages()).resolves.toEqual(['en-IN', 'hi-IN', 'ta-IN']);
+    const down = createMockApi(0, services({ languages: vi.fn().mockRejectedValue(new Error('down')) }));
+    await expect(down.replyLanguages()).resolves.toEqual(['en-IN', 'hi-IN']);
+  });
+  it('keeps hand-written Hindi and sends only the rest to Sarvam', async () => {
+    const live = services();
+    const out = await createMockApi(0, live).translate(['Play', 'Something new'], 'hi-IN');
+    expect(out).toEqual(['चलाएँ', '[hi-IN] Something new']);
+    expect(live.translate).toHaveBeenCalledWith(['Something new'], 'hi-IN');
+  });
+  it('translates other languages and shows English if Sarvam fails', async () => {
+    await expect(createMockApi(0, services()).translate(['Play'], 'ta-IN')).resolves.toEqual(['[ta-IN] Play']);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const down = createMockApi(0, services({ translate: vi.fn().mockRejectedValue(new Error('down')) }));
+    await expect(down.translate(['Play'], 'ta-IN')).resolves.toEqual(['Play']);
+  });
+  it('answers a question typed on the home screen and still suggests a lesson', async () => {
+    const r = await createMockApi(0, services({ detect: vi.fn().mockResolvedValue('en-IN') })).matchDifficulty('What is a candle');
+    expect(r).toMatchObject({ answer: 'From Sarvam', language: 'en-IN', missionId: 'support-resistance' });
+  });
+});
+
+describe('the invisible ceiling lesson', () => {
+  it('is valid OHLC and stops three times near 110 before the learner takes over', () => {
+    for (const c of [...ceilingHistory, ...ceilingEndings.held, ...ceilingEndings.gaveWay]) {
+      expect(c.high).toBeGreaterThanOrEqual(Math.max(c.open, c.close));
+      expect(c.low).toBeLessThanOrEqual(Math.min(c.open, c.close));
+    }
+    expect(turnsNear(ceilingHistory, 110).map((i) => i - CEILING_FROM)).toEqual([13, 27, 41]);
+    expect(ceilingHistory.at(-1)!.close).toBeLessThan(110);
+  });
+  it('has endings that share four days, then turn down or break through', () => {
+    expect(ceilingEndings.held.slice(0, 4)).toEqual(ceilingEndings.gaveWay.slice(0, 4));
+    expect(ceilingEndings.held.at(-1)!.close).toBeLessThan(110);
+    expect(ceilingEndings.gaveWay.at(-1)!.close).toBeGreaterThan(110);
+  });
+  it('plays end to end: line, call, uncover, summary', async () => {
+    const api = createMockApi(0);
+    const s = await api.startSession('support-resistance');
+    expect(s.history).toBe(ceilingHistory);
+    expect(s.lesson.at(-1)!.shown).toBe(ceilingHistory.length);
+    expect((await api.reviewLevel(s.id, 99)).grounded).toBe(false);
+    expect((await api.reviewLevel(s.id, 110)).grounded).toBe(true);
+    await api.commitView(s.id, { stance: 'holds', reason: '' });
+    let left = s.covered;
+    while (left > 0) left = (await api.uncoverNext(s.id)).remaining;
+    expect((await api.summarise(s.id)).happened).toContain('did what you predicted');
+    await api.startOtherEnding(s.id);
+    left = s.covered;
+    const checkIns = [];
+    while (left > 0) { const u = await api.uncoverNext(s.id); left = u.remaining; if (u.checkIn) checkIns.push(u.checkIn); }
+    expect(checkIns.length).toBeGreaterThan(0);
+    expect((await api.summarise(s.id)).happened).toContain('opposite');
+  });
+  it('rejects lessons that are not built', async () => {
+    await expect(createMockApi(0).startSession('waiting')).rejects.toThrow('not built');
+  });
+});
+
+describe('contexts fit the backend limits', () => {
+  it('keeps every lesson description within 600 characters', async () => {
+    const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN') };
+    const api = createMockApi(0, live);
+    await api.matchDifficulty('What is a candle');
+    for (const id of ['role-reversal', 'support-resistance'] as const) await api.ask((await api.startSession(id)).id, 'why?');
+    for (const [, ctx] of live.ask.mock.calls) {
+      expect((ctx as InstructorContext).lesson.length).toBeLessThanOrEqual(600);
+      expect((ctx as InstructorContext).visible_candles.length).toBeLessThanOrEqual(60);
+    }
+    expect(live.ask).toHaveBeenCalledTimes(3);
   });
 });

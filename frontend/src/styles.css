@@ -101,6 +101,7 @@ button:disabled { cursor: default; }
 .round.send:disabled { opacity: .35; }
 .match { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 6px 0; font-size: 17px; }
 .match p { flex: 1 1 300px; }
+.match .answer { flex-basis: 100%; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 14px 16px; line-height: 1.5; box-shadow: 0 0 0 1.5px var(--edge); }
 .shelf { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); grid-template-rows: 1fr 1fr; gap: 14px; flex: 1; max-width: 1320px; width: 100%; margin-inline: auto; }
 .lesson { position: relative; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 218px; overflow: hidden; }
 .lesson h2 { font-size: 21px; line-height: 1.15; font-weight: 680; }

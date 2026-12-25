@@ -10,10 +10,12 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
   const [text, setText] = useState('');
   const { t, language, heard } = useLanguage();
   const [reason, setReason] = useState('');
+  const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const voice = useDictation(text, setText, language.code);
   const first = missions.find((x) => x.playable)!;
   const match = missions.find((x) => x.id === selected)!;
+  const suggested = match.playable ? match : first;
 
   async function find() {
     if (!text.trim() || busy) return;
@@ -23,7 +25,8 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
       heard(r.language);
       onSelect(r.missionId);
       setReason(r.reason);
-    } catch { setReason('That did not go through. Try again, or pick a lesson below.'); }
+      setAnswer(r.answer ?? '');
+    } catch { setAnswer(''); setReason('That did not go through. Try again, or pick a lesson below.'); }
     setBusy(false);
   }
 
@@ -41,15 +44,16 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
             <button type="button" className="round" aria-pressed={voice.listening} aria-label={voice.listening ? 'Stop listening' : 'Speak instead of typing'} onClick={voice.toggle}>
               <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" /></svg>
             </button>
-            <button className="round send" disabled={busy || !text.trim()} aria-label="Find a lesson"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg></button>
+            <button className="round send" disabled={busy || !text.trim()} aria-label="Ask or find a lesson"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg></button>
           </div>
         </form>
         {voice.problem && <p className="field-problem" role="status">{voice.problem}</p>}
         <div aria-live="polite">
           {reason && (
             <div className="match">
+              {answer && <p className="answer" dir="auto">{answer}</p>}
               <p>{t(reason)} {match.playable ? t('This lesson covers it:') : <>{t("That lesson isn't built yet.")} {t('This one is the closest you can play:')}</>}</p>
-              <button className="main" onClick={() => onStart(first.id)}>{t(first.question)}</button>
+              <button className="main" onClick={() => onStart(suggested.id)}>{t(suggested.question)}</button>
             </div>
           )}
         </div>
@@ -65,7 +69,7 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
           </article>
         ))}
       </section>
-      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles. {usesLiveInstructor ? 'Questions you ask go to the Sarvam instructor; the guided steps are scripted.' : 'The instructor is scripted.'} Microphone input uses browser speech recognition when supported.</p>}
+      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles. {usesLiveInstructor ? 'Questions, translation and language detection use Sarvam; the guided steps are scripted.' : 'The instructor is scripted.'} Microphone input uses browser speech recognition when supported.</p>}
     </main>
   );
 }

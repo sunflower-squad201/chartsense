@@ -1,6 +1,6 @@
 # ChartSense frontend
 
-The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens the prototype lesson with its own synthetic candles. Its guided steps are scripted; questions typed in **Ask** go to the Sarvam instructor through FastAPI.
+The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
 
 ```
 npm ci                # install the versions in package-lock.json
@@ -18,7 +18,7 @@ live chart, so the learner can pause at any moment and draw, change timeframe or
 A beat with `ask` stops and hands over. After the last beat the learner draws a line, predicts, and uncovers 15 days.
 Then the same chart replays with a different ending.
 
-One lesson is playable, role reversal. The other four are outlined on the entry screen. Questions go through
+Two lessons are playable: the invisible ceiling (support and resistance) and role reversal. Each is a `LessonScript` in `src/mock/lessons.ts`, with its chart data in `src/mock/series.ts`. To add one, write a script and mark its mission `playable` in `src/mock/missions.ts`. The other three are outlined on the entry screen. Questions go through
 `ask(sessionId, question)`. The mock sends them to `POST /instructor` (`src/api/instructorApi.ts`) with the last 40 days
 on screen, the learner's line and their call, and never the hidden days. If that fails, it falls back to a handful of
 scripted beginner answers. Set `VITE_SARVAM_INSTRUCTOR=off` to use only those.
@@ -39,7 +39,7 @@ reports the language it detected (`language` on `matchDifficulty` and `ask`), an
 
 All text is written in English and passed through `t()` in `src/language/LanguageContext.tsx`, which batches a call to
 `api.translate`. `src/language/languages.ts` lists the 23 languages in Sarvam's documentation, and which 11 have a voice.
-The mock covers English and hand-written Hindi, so the rest are listed but switched off.
+With the backend running, all 23 work: `api.translate` calls `/api/translate`, and the language of anything the learner types is detected by `/api/detect-language`. Hand-written Hindi in `src/mock/hindi.ts` still wins over machine translation. Without the backend, only English and that Hindi are available.
 
 For the backend: Sarvam documents Saaras for speech (it detects the language), Mayura for conversational translation in
 11 languages, Sarvam Translate for all 23 in a formal tone, and Bulbul for voice. Beginner text wants the conversational

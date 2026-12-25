@@ -73,7 +73,7 @@ export function LanguageMenu() {
       button={<><svg className="globe" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c5 5 5 10 0 15M10 2.5c-5 5-5 10 0 15" /></svg><span>{language.own}</span></>}
       items={[...languages].sort((a, b) => Number(ready.includes(b.code)) - Number(ready.includes(a.code))).map((l) => ({
         id: l.code, label: l.own, short: l.own === l.name ? undefined : l.name, checked: l.code === language.code, disabled: !ready.includes(l.code),
-        group: ready.includes(l.code) ? t('Works in this prototype') : t('Works once Sarvam is connected'), onPick: () => choose(l.code),
+        group: ready.includes(l.code) ? t('Available') : t('Works once Sarvam is connected'), onPick: () => choose(l.code),
       }))} />
   );
 }

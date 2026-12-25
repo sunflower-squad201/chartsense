@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .market_api import router as market_router
+from .sarvam_language import LANGUAGES, detect_language, translate_texts
 from .sarvam_provider import ProviderError, generate_reply
 
 app = FastAPI(title="ChartSense")
@@ -43,7 +44,7 @@ class InstructorContext(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    lesson: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)]
+    lesson: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=600)]
     visible_candles: Annotated[List[VisibleCandle], Field(max_length=60)]
     learner_level: Optional[Price] = None
     learner_stance: Optional[Literal["holds", "breaks", "unsure"]] = None
@@ -91,3 +92,62 @@ def instructor(request: InstructorRequest) -> InstructorResponse:
             status_code=PROVIDER_HTTP_STATUS.get(error.code, 502),
             detail={"code": error.code, "message": str(error)},
         ) from None
+
+
+def provider_failure(error: ProviderError) -> HTTPException:
+    return HTTPException(
+        status_code=PROVIDER_HTTP_STATUS.get(error.code, 502),
+        detail={"code": error.code, "message": str(error)},
+    )
+
+
+LanguageCode = Literal[LANGUAGES]  # type: ignore[valid-type]
+ShortText = Annotated[str, StringConstraints(strict=True, max_length=1000)]
+
+
+class LanguagesResponse(BaseModel):
+    languages: List[str]
+
+
+class TranslateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    texts: Annotated[List[ShortText], Field(max_length=100)]
+    to: LanguageCode
+
+
+class TranslateResponse(BaseModel):
+    texts: List[str]
+
+
+class DetectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class DetectResponse(BaseModel):
+    language: Optional[str]
+
+
+@app.get("/api/languages")
+def languages() -> LanguagesResponse:
+    """Codes the interface and instructor can use. All 23 go through Sarvam translation."""
+    return LanguagesResponse(languages=list(LANGUAGES))
+
+
+@app.post("/api/translate")
+def translate(request: TranslateRequest) -> TranslateResponse:
+    try:
+        return TranslateResponse(texts=translate_texts(request.texts, request.to))
+    except ProviderError as error:
+        raise provider_failure(error) from None
+
+
+@app.post("/api/detect-language")
+def detect(request: DetectRequest) -> DetectResponse:
+    try:
+        return DetectResponse(language=detect_language(request.text))
+    except ProviderError as error:
+        raise provider_failure(error) from None
+

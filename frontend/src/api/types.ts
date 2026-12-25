@@ -17,7 +17,11 @@ export interface Mission {
   playable: boolean;
 }
 
-export interface MissionMatch { missionId: MissionId; reason: string; /** Detected from the learner's words. */ language?: string }
+export interface MissionMatch {
+  missionId: MissionId; reason: string;
+  /** Detected from the learner's words. */ language?: string;
+  /** A direct answer when the learner asked a question, in their language. */ answer?: string;
+}
 
 export type Stance = 'holds' | 'breaks' | 'unsure';
 export type Phase = 'mark' | 'decide' | 'see' | 'done';

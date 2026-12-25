@@ -81,8 +81,8 @@ const finish = (days: Candle[], from: number): Candle[] =>
 export const reversalHistory: Candle[] = finish([...earlier, ...recent], 0);
 
 type Row = [open: number, high: number, low: number, close: number];
-const toCandles = (rows: Row[]): Candle[] =>
-  finish(rows.map(([open, high, low, close], i) => ({ index: i, open, high, low, close })), reversalHistory.length);
+const toCandles = (rows: Row[], from = reversalHistory.length): Candle[] =>
+  finish(rows.map(([open, high, low, close], i) => ({ index: i, open, high, low, close })), from);
 
 // Both endings share their first four candles, so nothing visible at that point tells them apart.
 const shared: Row[] = [
@@ -102,8 +102,40 @@ export const reversalEndings: Record<'held' | 'gaveWay', Candle[]> = {
     [403.5, 405.0, 402.6, 404.3], [404.2, 404.6, 400.3, 401.0], [401.1, 402.3, 399.2, 400.1]]),
 };
 
+/** The invisible ceiling: price stops near 110 three times, then climbs towards it a fourth time. */
+const ceilingRecent: Candle[] = (() => {
+  const c = fromAnchors(
+    [[0, 100], [6, 98.2], [13, 109.2], [20, 98.8], [27, 109.3], [33, 99.6], [41, 109.1], [46, 101.8], [53, 108.4]],
+    61, 1, { until: 54, high: 110.3, low: 97.2 },
+  );
+  // A ceiling is an area too: the three stops reach slightly different highs.
+  for (const [i, h] of [[13, 110.1], [27, 109.7], [41, 110.3]] as const) c[i].high = h;
+  return c;
+})();
+const ceilingEarlier = fromAnchors(
+  [[0, 82], [30, 88], [60, 84], [95, 93], [130, 89], [160, 96], [187, 99.5]], 57, 0.7);
+export const CEILING_FROM = ceilingEarlier.length;
+export const ceilingHistory: Candle[] = finish([...ceilingEarlier, ...ceilingRecent], 0);
+
+// Price touches the ceiling for four days in both endings before they part.
+const touching: Row[] = [
+  [108.5, 109.4, 108.0, 109.1],
+  [109.2, 110.2, 108.7, 109.6],
+  [109.5, 110.4, 108.9, 109.2],
+  [109.3, 110.0, 108.4, 108.8],
+];
+export const ceilingEndings: Record<'held' | 'gaveWay', Candle[]> = {
+  held: toCandles([...touching,
+    [108.7, 109.0, 107.2, 107.5], [107.6, 108.1, 106.4, 106.8], [106.9, 107.3, 105.2, 105.6], [105.5, 106.4, 104.9, 106.1],
+    [106.0, 106.3, 104.3, 104.6], [104.7, 105.0, 103.1, 103.5], [103.6, 104.4, 102.9, 104.1], [104.0, 104.2, 102.4, 102.7],
+    [102.8, 103.1, 101.6, 101.9], [102.0, 102.9, 101.5, 102.6], [102.5, 102.7, 100.9, 101.3]], ceilingHistory.length),
+  gaveWay: toCandles([...touching,
+    [108.9, 110.9, 108.6, 110.7], [110.8, 111.9, 110.2, 111.6], [111.5, 112.0, 110.4, 110.9], [111.0, 112.8, 110.7, 112.5],
+    [112.6, 113.9, 112.1, 113.6], [113.5, 113.8, 112.4, 112.9], [113.0, 114.6, 112.8, 114.3], [114.4, 115.5, 113.9, 115.1],
+    [115.0, 115.3, 113.8, 114.2], [114.3, 116.0, 114.0, 115.7], [115.8, 116.9, 115.2, 116.5]], ceilingHistory.length),
+};
+
 export const previews = {
-  range: fromAnchors([[0, 104], [6, 98], [12, 110], [19, 98.4], [26, 109.7], [33, 97.9], [39, 106]], 7, 1),
   breakout: fromAnchors([[0, 60], [8, 71], [14, 64], [21, 71.4], [27, 66], [33, 74.8], [36, 72.6], [39, 70.7]], 19, 0.9),
   noise: fromAnchors([[0, 50], [5, 52.5], [9, 49.6], [14, 52], [18, 50.4], [24, 53], [29, 49.9], [33, 51.8], [39, 51]], 88, 2.3),
   waiting: fromAnchors([[0, 80], [9, 91], [15, 85], [22, 90.4], [28, 86.4], [33, 89.4], [36, 87.6], [39, 88.6]], 5, 0.8),

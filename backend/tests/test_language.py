@@ -1,0 +1,121 @@
+import json
+import os
+import tempfile
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+import httpx
+from fastapi.testclient import TestClient
+
+from backend import sarvam_language
+from backend.app import app
+
+TEST_KEY = "offline-test-credential"
+
+
+class LanguageTests(TestCase):
+    def setUp(self):
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.cache_file = Path(folder.name) / "translations.json"
+        patches = [
+            patch.object(sarvam_language, "CACHE_FILE", self.cache_file),
+            patch.object(sarvam_language, "_cache", None),
+            patch.dict(os.environ, {"SARVAM_API_KEY": TEST_KEY}),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def route(self, handler):
+        """Send the SDK's requests to `handler` instead of Sarvam."""
+        real = sarvam_language._client
+
+        def fake(key, transport):
+            return real(key, httpx.MockTransport(handler))
+
+        p = patch.object(sarvam_language, "_client", side_effect=fake)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_languages_lists_all_23(self):
+        codes = self.client.get("/api/languages").json()["languages"]
+        self.assertEqual(len(codes), 23)
+        self.assertIn("ta-IN", codes)
+        self.assertIn("ur-IN", codes)
+
+    def test_translate_picks_model_by_language_and_caches(self):
+        calls = []
+
+        def handler(request):
+            body = json.loads(request.content)
+            calls.append(body)
+            return httpx.Response(200, json={"request_id": "x", "translated_text": f"[{body['target_language_code']}] {body['input']}", "source_language_code": "en-IN"})
+
+        self.route(handler)
+        r = self.client.post("/api/translate", json={"texts": ["Play", "Pause", "Play"], "to": "ta-IN"})
+        self.assertEqual(r.json(), {"texts": ["[ta-IN] Play", "[ta-IN] Pause", "[ta-IN] Play"]})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual({c["model"] for c in calls}, {"mayura:v1"})
+        self.assertEqual({c["mode"] for c in calls}, {"classic-colloquial"})
+
+        self.client.post("/api/translate", json={"texts": ["Play"], "to": "ta-IN"})
+        self.assertEqual(len(calls), 2, "cached text is not sent again")
+        self.assertTrue(self.cache_file.exists())
+
+        self.client.post("/api/translate", json={"texts": ["Play"], "to": "ur-IN"})
+        self.assertEqual(calls[-1]["model"], "sarvam-translate:v1")
+
+    def test_english_needs_no_provider(self):
+        self.route(lambda request: self.fail("no request expected"))
+        r = self.client.post("/api/translate", json={"texts": ["Play"], "to": "en-IN"})
+        self.assertEqual(r.json(), {"texts": ["Play"]})
+
+    def test_partial_failure_keeps_english_and_total_failure_is_an_error(self):
+        def handler(request):
+            body = json.loads(request.content)
+            if body["input"] == "Bad":
+                return httpx.Response(500, json={"error": {"message": TEST_KEY}})
+            return httpx.Response(200, json={"request_id": "x", "translated_text": "ok", "source_language_code": "en-IN"})
+
+        self.route(handler)
+        r = self.client.post("/api/translate", json={"texts": ["Good", "Bad"], "to": "hi-IN"})
+        self.assertEqual(r.json(), {"texts": ["ok", "Bad"]})
+        r = self.client.post("/api/translate", json={"texts": ["Bad"], "to": "hi-IN"})
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn(TEST_KEY, r.text)
+
+    def test_translate_validates_before_using_provider(self):
+        self.route(lambda request: self.fail("no request expected"))
+        for body in ({"texts": ["x"], "to": "xx-IN"}, {"texts": ["x" * 1001], "to": "hi-IN"}, {"texts": ["x"] * 101, "to": "hi-IN"}, {"texts": ["x"]}):
+            with self.subTest(body=str(body)[:40]):
+                self.assertEqual(self.client.post("/api/translate", json=body).status_code, 422)
+
+    def test_detect_language(self):
+        self.route(lambda request: httpx.Response(200, json={"request_id": "x", "language_code": "ta-IN", "script_code": "Taml"}))
+        self.assertEqual(self.client.post("/api/detect-language", json={"text": "வணக்கம்"}).json(), {"language": "ta-IN"})
+
+    def test_detect_unsupported_is_none_and_missing_key_is_503(self):
+        self.route(lambda request: httpx.Response(200, json={"request_id": "x", "language_code": "fr-FR", "script_code": "Latn"}))
+        self.assertEqual(self.client.post("/api/detect-language", json={"text": "bonjour"}).json(), {"language": None})
+        with patch.dict(os.environ, {"SARVAM_API_KEY": ""}):
+            self.assertEqual(self.client.post("/api/detect-language", json={"text": "hi"}).status_code, 503)
+
+    def test_explained_instead_of_translated_falls_back_then_keeps_english(self):
+        calls = []
+
+        def handler(request):
+            body = json.loads(request.content)
+            calls.append(body["model"])
+            if body["model"] == "mayura:v1":
+                return httpx.Response(200, json={"request_id": "x", "translated_text": "**Support and Resistance**: " + "x" * 200, "source_language_code": "en-IN"})
+            text = "ஆதரவு" if body["input"] == "Support" else "**bad**"
+            return httpx.Response(200, json={"request_id": "x", "translated_text": text, "source_language_code": "en-IN"})
+
+        self.route(handler)
+        r = self.client.post("/api/translate", json={"texts": ["Support", "Resistance"], "to": "ta-IN"})
+        self.assertEqual(r.json(), {"texts": ["ஆதரவு", "Resistance"]})
+        self.assertEqual(sorted(calls), ["mayura:v1", "mayura:v1", "sarvam-translate:v1", "sarvam-translate:v1"])

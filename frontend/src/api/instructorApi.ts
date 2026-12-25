@@ -37,3 +37,56 @@ export function createInstructorClient(baseUrl = '', fetcher: typeof fetch = fet
     }
   };
 }
+
+/** Sarvam services the preview uses through FastAPI. Every one can fail; callers fall back to the mock. */
+export interface LiveServices {
+  ask: AskInstructor;
+  /** English (or any language) to `to`, in order. Untranslatable items come back unchanged. */
+  translate(texts: string[], to: string): Promise<string[]>;
+  languages(): Promise<string[]>;
+  /** The language of something the learner typed or said, if Sarvam supports it. */
+  detect(text: string): Promise<string | undefined>;
+}
+
+export function createLiveServices(baseUrl = '', fetcher: typeof fetch = fetch): LiveServices {
+  const root = baseUrl.replace(/\/+$/, '');
+  async function call(path: string, body?: unknown, timeoutMs = 30_000): Promise<Record<string, unknown>> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetcher(root + path, body === undefined
+        ? { signal: controller.signal, headers: { Accept: 'application/json' } }
+        : { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+      if (!response.ok) throw new Error(`${path} failed (HTTP ${response.status}).`);
+      const data: unknown = await response.json().catch(() => null);
+      if (typeof data !== 'object' || data === null) throw new Error(`${path} sent an unexpected reply.`);
+      return data as Record<string, unknown>;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
+  return {
+    ask: createInstructorClient(baseUrl, fetcher),
+    async translate(texts, to) {
+      const out: string[] = [];
+      // The server takes up to 100 texts of up to 1,000 characters at a time.
+      for (let i = 0; i < texts.length; i += 100) {
+        const chunk = texts.slice(i, i + 100).map((x) => x.slice(0, 1000));
+        const { texts: done } = await call('/api/translate', { texts: chunk, to }, 60_000);
+        if (!strings(done) || done.length !== chunk.length) throw new Error('Translation sent an unexpected reply.');
+        out.push(...done);
+      }
+      return out;
+    },
+    async languages() {
+      const { languages } = await call('/api/languages');
+      if (!strings(languages)) throw new Error('Languages sent an unexpected reply.');
+      return languages;
+    },
+    async detect(text) {
+      const { language } = await call('/api/detect-language', { text: text.slice(0, 2000) }, 10_000);
+      return typeof language === 'string' ? language : undefined;
+    },
+  };
+}

@@ -33,20 +33,47 @@ class ProviderError(Exception):
         self.code = code
 
 
+def api_key() -> str:
+    """The server-side Sarvam key, from the environment or the repository's `.env`."""
+    key = os.environ.get("SARVAM_API_KEY")
+    if key is None:
+        key = dotenv_values(ENV_FILE, interpolate=False).get("SARVAM_API_KEY")
+    key = (key or "").strip()
+    if not key:
+        raise ProviderError("not_configured", "The instructor is missing its server credential.")
+    return key
+
+
+def provider_error(error: Exception) -> ProviderError:
+    """Map an SDK or network failure to a stable error that never carries the provider's body."""
+    if isinstance(error, ProviderError):
+        return error
+    if isinstance(error, ApiError):
+        status = error.status_code
+        if status is not None and 200 <= status < 300:
+            return ProviderError("provider_payload", "Sarvam returned an unreadable response.")
+        if status in (401, 403):
+            return ProviderError("provider_auth", "Sarvam rejected the server credential.")
+        if status == 402:
+            return ProviderError("provider_credits", "The Sarvam account needs credits.")
+        if status == 429:
+            return ProviderError("provider_rate_limit", "Sarvam is rate limiting the instructor.")
+        return ProviderError("provider_error", "Sarvam could not complete the request.")
+    if isinstance(error, httpx.TimeoutException):
+        return ProviderError("provider_timeout", "The Sarvam request timed out.")
+    if isinstance(error, httpx.RequestError):
+        return ProviderError("provider_network", "The instructor could not reach Sarvam.")
+    return ProviderError("provider_payload", "Sarvam returned an unreadable response.")
+
+
 def generate_reply(
     message: str, *, context: Optional[str] = None, transport: Optional[httpx.BaseTransport] = None
 ) -> str:
     """Ask Sarvam for an instructor reply. `context` describes only what the learner can already see."""
-    api_key = os.environ.get("SARVAM_API_KEY")
-    if api_key is None:
-        api_key = dotenv_values(ENV_FILE, interpolate=False).get("SARVAM_API_KEY")
-    api_key = (api_key or "").strip()
-    if not api_key:
-        raise ProviderError("not_configured", "The instructor is missing its server credential.")
-
+    key = api_key()
     try:
         with httpx.Client(transport=transport, timeout=30.0, follow_redirects=False) as http_client:
-            client = SarvamAI(api_subscription_key=api_key, timeout=30.0, httpx_client=http_client)
+            client = SarvamAI(api_subscription_key=key, timeout=30.0, httpx_client=http_client)
             response = client.chat.completions_v2(
                 model=MODEL,
                 messages=[
@@ -60,24 +87,10 @@ def generate_reply(
             )
         choice = response.choices[0] if response.choices else None
         content = choice.message.content if choice and choice.message else None
-    except ApiError as error:
-        if error.status_code is not None and 200 <= error.status_code < 300:
-            raise ProviderError("provider_payload", "Sarvam returned an unreadable response.") from None
-        if error.status_code in (401, 403):
-            raise ProviderError("provider_auth", "Sarvam rejected the server credential.") from None
-        if error.status_code == 402:
-            raise ProviderError("provider_credits", "The Sarvam account needs credits.") from None
-        if error.status_code == 429:
-            raise ProviderError("provider_rate_limit", "Sarvam is rate limiting the instructor.") from None
-        raise ProviderError("provider_error", "Sarvam could not complete the request.") from None
-    except httpx.TimeoutException:
-        raise ProviderError("provider_timeout", "The Sarvam request timed out.") from None
-    except httpx.RequestError:
-        raise ProviderError("provider_network", "The instructor could not reach Sarvam.") from None
-    except (ValueError, AttributeError, TypeError, KeyError):
-        raise ProviderError("provider_payload", "Sarvam returned an unreadable response.") from None
+    except (ApiError, httpx.TimeoutException, httpx.RequestError, ValueError, AttributeError, TypeError, KeyError) as error:
+        raise provider_error(error) from None
 
     if not isinstance(content, str) or not content.strip():
         raise ProviderError("provider_empty", "Sarvam returned no instructor text.")
 
-    return content.strip().replace(api_key, "[redacted]")
+    return content.strip().replace(key, "[redacted]")

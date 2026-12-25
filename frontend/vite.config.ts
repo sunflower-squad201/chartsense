@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist' },
   server: {
     proxy: Object.fromEntries(
-      ['/api/market', '/instructor'].map((path) => [path, process.env.CHARTSENSE_MARKET_PROXY_TARGET ?? 'http://127.0.0.1:8000']),
+      ['/api', '/instructor'].map((path) => [path, process.env.CHARTSENSE_MARKET_PROXY_TARGET ?? 'http://127.0.0.1:8000']),
     ),
   },
 }));

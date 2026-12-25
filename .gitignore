@@ -237,3 +237,6 @@ learner-data/
 # Frontend dependencies and local OS files
 node_modules/
 .DS_Store
+
+# Sarvam translation cache
+backend/.cache/

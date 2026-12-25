@@ -18,12 +18,14 @@ interface Value {
 }
 const Ctx = createContext<Value | null>(null);
 const KEY = 'chartsense.language';
+/** Set once the learner picks a language from the menu, so detection stops overriding it, across reloads too. */
+const CHOSEN = 'chartsense.language-chosen';
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [code, setCode] = useState(() => { try { return localStorage.getItem(KEY) ?? SOURCE; } catch { return SOURCE; } });
   const [ready, setReady] = useState<string[]>([SOURCE]);
   const [done, setDone] = useState<Record<string, Record<string, string>>>({});
-  const byHand = useRef(false);
+  const byHand = useRef((() => { try { return localStorage.getItem(CHOSEN) === '1'; } catch { return false; } })());
   const waiting = useRef(new Set<string>());
   const asked = useRef(new Set<string>());
 
@@ -49,7 +51,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     language: languages.find((l) => l.code === code) ?? languages[0],
     ready,
     chosen: byHand.current,
-    choose: (c) => { byHand.current = true; change(c); },
+    choose: (c) => { byHand.current = true; try { localStorage.setItem(CHOSEN, '1'); } catch { /* not remembered */ } change(c); },
     heard: (c) => { if (c && !byHand.current && ready.includes(c)) change(c); },
     t: (text) => {
       if (code === SOURCE || !text) return text;

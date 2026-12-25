@@ -1,3 +1,94 @@
-# Frontend
+# ChartSense frontend
 
-This directory is reserved for the learner interface. Milestone 01 has no frontend runtime or npm dependencies.
+The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens the prototype lesson with its own synthetic candles and scripted instructor.
+
+```
+npm ci                # install the versions in package-lock.json
+npm run dev            # local development
+npm test               # data and mock instructor checks
+npm run build          # production build in dist/
+npm run build:single   # one self-contained HTML file in dist-single/
+```
+
+## How a lesson works
+
+The model is an interactive screencast, not a video. A lesson is a list of beats (`LessonBeat` in `src/api/types.ts`):
+uncover days up to `shown`, move the instructor's pointer to `pointAt`, say `text`. `useSession` replays them on the
+live chart, so the learner can pause at any moment and draw, change timeframe or ask a question on the same chart.
+A beat with `ask` stops and hands over. After the last beat the learner draws a line, predicts, and uncovers 15 days.
+Then the same chart replays with a different ending.
+
+One lesson is playable, role reversal. The other four are outlined on the entry screen. Questions go through
+`ask(sessionId, question)`; the mock knows a handful of beginner answers and never reveals hidden days.
+
+## Layout
+
+A lesson opens close, on about 30 large candles, and widens as days appear.
+
+Desktop: drawing rail, chart with its timeframe, instructor panel, lesson timeline under the chart, and a status line.
+The chart column takes about two thirds of the width. Below 940px the panel moves under the chart and drawing becomes
+a menu. The panel shows the current message only. One text and microphone field takes the learner's reason while they
+predict, and questions the rest of the time.
+
+## Language
+
+The learner speaks or types in any language and Sense replies in the same one. There is no language step: the backend
+reports the language it detected (`language` on `matchDifficulty` and `ask`), and the menu is only an override.
+
+All text is written in English and passed through `t()` in `src/language/LanguageContext.tsx`, which batches a call to
+`api.translate`. `src/language/languages.ts` lists the 23 languages in Sarvam's documentation, and which 11 have a voice.
+The mock covers English and hand-written Hindi, so the rest are listed but switched off.
+
+For the backend: Sarvam documents Saaras for speech (it detects the language), Mayura for conversational translation in
+11 languages, Sarvam Translate for all 23 in a formal tone, and Bulbul for voice. Beginner text wants the conversational
+one where it exists. Cache lesson translations, and have a fluent speaker check them: trading words translate badly.
+
+## Looks
+
+Four directions share one layout: Slate, Sun, Sky and Clear. Each is a block of variables at the top of
+`src/styles.css`, switched by `data-look`. `LookPicker` is for comparing them. Delete it once one is chosen.
+
+## Timeframes
+
+15m, 30m, 1h, 2h, 4h, 1D and 1W, from one menu. `src/chart/timeframes.ts` builds every timeframe from the same
+uncovered days: each day carries 32 fifteen-minute bars, and weeks merge five days. Lines, notes and drawings are
+stored by price and day, never by candle, so they stay in place when the timeframe changes. A step uncovers one day,
+or the rest of the week on 1W. A month is left out because the sample has about a year of data (270 days).
+
+## Connecting the backend
+
+Start FastAPI as described in the [root README](../README.md). `src/api/marketApi.ts` requests canonical candles from `/api/market/candles`. In development Vite forwards that path to `http://127.0.0.1:8000` by default. To test against a different local backend, start Vite with `CHARTSENSE_MARKET_PROXY_TARGET=http://127.0.0.1:8011 npm run dev`. In a deployed setup, serve the API from the same origin or configure `VITE_API_BASE_URL` with an API origin that permits the frontend origin. Both are public routing configuration.
+
+The scripted lesson still defaults to `createMockApi()`. Its separate `TrainerApi` HTTP adapter remains available via `VITE_LESSON_API_BASE_URL` for a server that implements the proposed endpoints in `src/api/httpApi.ts`. The current FastAPI app does not implement that lesson contract. A standalone single-file build can play the mock lesson without a backend. The market workspace requires the candles endpoint.
+
+Three rules the backend needs to keep:
+
+1. **Covered days stay on the server.** `POST /sessions` returns only history and a count. Each value leaves
+   through `POST /sessions/:id/uncover`. (The mock follows the same rule at the API boundary, but its data ships in
+   the bundle, so a determined person could find it there.)
+2. **Replies are one or two short sentences.** The player shows one caption at a time.
+3. **Secrets never reach the browser.** Anything prefixed `VITE_` is public. Sarvam and model keys belong on the server.
+
+## Voice
+
+`src/voice/useVoice.ts` uses the browser's own speech recognition and speech synthesis as a stand-in.
+Some browsers, Chrome among them, may send audio to their own speech service. Replace the two hook bodies to move to
+your backend's speech endpoints. Speech always lands as editable text and is never submitted by itself.
+
+## Map
+
+| Folder | Holds |
+| --- | --- |
+| `src/api` | Contract, HTTP adapter, mock adapter, and the one switch between them |
+| `src/mock` | Synthetic OHLC, mission copy, instructor rules, tests |
+| `src/chart` | Lightweight Charts wrapper: cover, level, timeframes, drawings, pinned notes |
+| `src/analytics` | Local development event types and console tracking |
+| `src/workspace` | Session state, drawing rail, instructor panel, lesson timeline |
+| `src/entry` | Learning entry point |
+| `src/language` | Language list, translation context, override menu |
+| `src/voice` | Dictation, read aloud, and the shared type-or-speak field |
+
+## Third party
+
+Charts by [TradingView Lightweight Charts](https://www.tradingview.com/), Apache 2.0. Its licence asks for a visible
+credit and link, which is the small logo on the chart. Type is Gabarito and Figtree, SIL Open Font License.

@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { isWeekly } from '../chart/timeframes';
+import { useLanguage } from '../language/LanguageContext';
+import { SpokenField } from '../voice/SpokenField';
+import { useReadAloud } from '../voice/useVoice';
+import type { SessionState } from './useSession';
+
+/** The instructor panel. Shows the current message only: this is not a chat log. */
+export function Coach({ s, context, onLeave }: { s: SessionState; context: string; onLeave(): void }) {
+  const [aloud, setAloud] = useState(false);
+  const { t, language } = useLanguage();
+  useReadAloud(s.say.quiet || (s.beat?.ask && s.settling) ? '' : t(s.say.text), aloud && language.voice, language.code);
+  const drawing = s.drawTool && (s.pending ? 'Click where it should end.' : s.drawTool === 'hline' ? 'Click the price you want to mark.' : `Click where the ${s.drawTool === 'zone' ? 'zone' : 'line'} should start.`);
+  const answering = s.asking && !!s.answered;
+  const result = s.phase === 'done' && !s.beat && !s.answered ? s.endings[s.endings.length - 1] : undefined;
+  const yours = (!!s.beat?.ask && !s.settling) || (!s.beat && s.phase !== 'done');
+  const paused = !!s.beat && !s.beat.ask && !s.playing;
+  const where = s.asking ? 'Your question' : drawing ? 'Drawing' : yours ? 'Your turn' : paused ? 'Paused. The chart is yours' : s.beat ? 'Watch' : 'Result';
+  return (
+    <section className="coach" aria-label="Instructor">
+      <div className="coach-head"><strong>Sense</strong><button className="tool" aria-pressed={aloud} disabled={!language.voice} onClick={() => setAloud(!aloud)}>{t(aloud ? 'Voice on' : 'Voice off')}</button></div>
+      <p className="context">{t(context)}</p>
+      <div className="message">
+        <p className={`where${yours && !s.asking ? ' yours' : ''}`}>{t(where)}</p>
+        <div aria-live="polite">
+          {result && <p className="result">{t(result.happened)}</p>}
+          <p className="caption" dir="auto">{t(s.failed || drawing || (s.asking && !s.answered ? (s.busy ? 'One moment…' : 'What is confusing? Ask in your own words.') : s.say.text) || 'Setting up the chart…')}</p>
+        </div>
+      </div>
+      <div className="answer">
+        {s.session && !drawing && (answering
+          ? <div className="row"><button className="main" onClick={paused ? s.togglePlay : s.closeAsk}>{t(paused ? 'Keep watching' : 'Back to my turn')}</button></div>
+          : s.asking ? null : s.beat ? <LessonControls s={s} /> : <Answer s={s} onLeave={onLeave} />)}
+      </div>
+      {s.session && <Talk s={s} />}
+    </section>
+  );
+}
+
+/** One place to type or speak. It takes the learner's reason while they predict, and questions the rest of the time. */
+function Talk({ s }: { s: SessionState }) {
+  const [text, setText] = useState('');
+  const reasoning = !s.beat && s.phase === 'decide' && !!s.stance && !s.asking;
+  if (reasoning) return <div className="talk open"><SpokenField id="reasoning" label="Why do you think so? Optional" rows={1} value={s.reason} onChange={s.setReason} onSubmit={() => void s.commit()} placeholder="Why? (optional)" /></div>;
+  const send = () => { if (text.trim()) { void s.ask(text); setText(''); } };
+  return (
+    <form className={`talk${s.asking ? ' open' : ''}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <SpokenField id="question" label="Ask a question" rows={1} value={text} onChange={setText} onSubmit={send} placeholder="Ask anything" />
+      <button className="round send" disabled={s.busy || !text.trim()} aria-label="Ask"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg></button>
+    </form>
+  );
+}
+
+function LessonControls({ s }: { s: SessionState }) {
+  const { t } = useLanguage();
+  if (s.beat!.ask) return <div className="row">{s.beat!.ask.map((x) => <button key={x.id} className="main" disabled={s.settling} onClick={() => s.makeGuess(x.id)}>{t(x.label)}</button>)}</div>;
+  if (!s.playing) return <div className="row"><button className="main" onClick={s.togglePlay}>{t('Keep watching')}</button></div>;
+  return null;
+}
+
+function Answer({ s, onLeave }: { s: SessionState; onLeave(): void }) {
+  const { t } = useLanguage();
+  switch (s.phase) {
+    case 'mark':
+      return (
+        <div className="row">
+          <button className="second" disabled={s.busy} onClick={s.hint}>{t('Show me where')}</button>
+          {s.level !== null && <button className="main" disabled={s.busy} onClick={() => s.keepLevel(s.doubted)}>{t(s.doubted ? 'Keep it here anyway' : 'Use this line')}</button>}
+        </div>
+      );
+    case 'decide':
+      return (
+        <form className="commit" onSubmit={(e) => { e.preventDefault(); void s.commit(); }}>
+          <div className="stances" role="radiogroup" aria-label="What does price do next?">
+            {s.answers.map((x) => (
+              <label key={x.id}><input type="radio" name="stance" checked={s.stance === x.id} onChange={() => s.setStance(x.id)} />{t(x.label)}</label>
+            ))}
+          </div>
+          {s.stance && <button className="main" disabled={s.busy}>{t('See what happens')}</button>}
+        </form>
+      );
+    case 'see':
+      return s.checkIn ? (
+        <div className="row">
+          <button className="second" disabled={s.busy} onClick={() => s.answer('same')}>{t('Yes, still the same')}</button>
+          <button className="second" disabled={s.busy} onClick={() => s.answer('changed')}>{t('No, changed my mind')}</button>
+        </div>
+      ) : (
+        <div className="row">
+          {s.cursor > s.start && <button className="second" disabled={s.busy} onClick={s.back}>{t('Back')}</button>}
+          <button className="main" disabled={s.busy} onClick={s.next}>{t(isWeekly(s.timeframe) ? 'Uncover next week' : 'Uncover next day')}</button>
+        </div>
+      );
+    case 'done':
+      return s.endings.length > 1
+        ? <div className="row"><button className="second" onClick={s.restart}>{t('Start again')}</button><button className="main" onClick={onLeave}>{t('Done')}</button></div>
+        : <div className="row"><button className="second" onClick={onLeave}>{t('Done')}</button><button className="main" disabled={s.busy} onClick={s.otherEnding}>{t('See another ending')}</button></div>;
+  }
+}

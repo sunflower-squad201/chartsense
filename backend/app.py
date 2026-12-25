@@ -5,9 +5,11 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from .market_api import router as market_router
 from .sarvam_provider import ProviderError, generate_reply
 
 app = FastAPI(title="ChartSense")
+app.include_router(market_router)
 
 PROVIDER_HTTP_STATUS = {
     "not_configured": 503,

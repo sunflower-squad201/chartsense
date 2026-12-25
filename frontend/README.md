@@ -2,6 +2,8 @@
 
 The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
 
+The home screen is a chat: saved chats on the left (kept in this browser's `localStorage`, up to 30), the conversation in the middle, and the lessons on the right. Each answer suggests a lesson, and follow-ups send the last two exchanges to Sarvam so they make sense.
+
 ```
 npm ci                # install the versions in package-lock.json
 npm run dev            # local development
@@ -18,12 +20,19 @@ live chart, so the learner can pause at any moment and draw, change timeframe or
 A beat with `ask` stops and hands over. After the last beat the learner draws a line, predicts, and uncovers 15 days.
 Then the same chart replays with a different ending.
 
-Two lessons are playable: the invisible ceiling (support and resistance) and role reversal. Each is a `LessonScript` in `src/mock/lessons.ts`, with its chart data in `src/mock/series.ts`. To add one, write a script and mark its mission `playable` in `src/mock/missions.ts`. The other three are outlined on the entry screen. Questions go through
+Two lessons are playable: the invisible ceiling (support and resistance) and role reversal. Each is a `LessonScript` in `src/mock/lessons.ts`, with its chart data in `src/mock/series.ts`. To add one, write a script and mark its mission `playable` in `src/mock/missions.ts`. The other three are listed in the home screen's lessons panel. Questions go through
 `ask(sessionId, question)`. The mock sends them to `POST /instructor` (`src/api/instructorApi.ts`) with the last 40 days
 on screen, the learner's line and their call, and never the hidden days. If that fails, it falls back to a handful of
 scripted beginner answers. Set `VITE_SARVAM_INSTRUCTOR=off` to use only those.
 
 ## Layout
+
+Home: a chat in three columns. On the left, on the desk colour: New chat, Lessons, Market workspace and the saved chats
+(`src/entry/chats.ts`, in `localStorage`, up to 30 chats of 60 messages; deleting one cannot be undone). In the middle,
+on paper: the thread. An empty chat shows the headline, the composer and three starter questions; after that the
+composer sits at the bottom. Each answer carries a lesson card, shown once per lesson per chat. On the right: the five
+lessons, with the suggested one outlined. Below 1180px the lessons panel slides over the thread; below 900px the
+sidebar does too. `matchDifficulty(text, earlier)` sends the last two exchanges so follow-ups make sense.
 
 A lesson opens close, on about 30 large candles, and widens as days appear.
 
@@ -88,7 +97,7 @@ is never submitted by itself.
 | `src/chart` | Lightweight Charts wrapper: cover, level, timeframes, drawings, pinned notes |
 | `src/analytics` | Local development event types and console tracking |
 | `src/workspace` | Session state, drawing rail, instructor panel, lesson timeline |
-| `src/entry` | Learning entry point |
+| `src/entry` | Home chat: saved chats (`chats.ts`), thread and lessons panel |
 | `src/language` | Language list, translation context, override menu |
 | `src/voice` | Dictation, read aloud, and the shared type-or-speak field |
 

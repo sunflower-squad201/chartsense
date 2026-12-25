@@ -46,7 +46,7 @@ class InstructorContext(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    lesson: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=600)]
+    lesson: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1500)]
     visible_candles: Annotated[List[VisibleCandle], Field(max_length=60)]
     learner_level: Optional[Price] = None
     learner_stance: Optional[Literal["holds", "breaks", "unsure"]] = None

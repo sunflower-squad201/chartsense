@@ -20,7 +20,7 @@ export function createHttpApi(baseUrl: string): TrainerApi {
   const s = (id: string) => `/sessions/${encodeURIComponent(id)}`;
   return {
     listMissions: () => call('GET', '/missions'),
-    matchDifficulty: (text) => call('POST', '/missions/match', { text }),
+    matchDifficulty: (text, earlier) => call('POST', '/missions/match', { text, earlier }),
     startSession: (missionId) => call('POST', '/sessions', { missionId }),
     reviewLevel: (id, price) => call('POST', `${s(id)}/level`, { price }),
     commitView: (id, view) => call('POST', `${s(id)}/view`, view),

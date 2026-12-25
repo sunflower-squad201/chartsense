@@ -75,7 +75,8 @@ export interface Summary { happened: string; takeaway: string }
 
 export interface TrainerApi {
   listMissions(): Promise<Mission[]>;
-  matchDifficulty(text: string): Promise<MissionMatch>;
+  /** `earlier` is the conversation so far on the home screen, oldest first, so follow-ups make sense. */
+  matchDifficulty(text: string, earlier?: { question: string; answer: string }[]): Promise<MissionMatch>;
   startSession(missionId: MissionId): Promise<Session>;
   reviewLevel(sessionId: string, price: number): Promise<LevelReview>;
   /** The learner takes a position. `reason` may be empty. */

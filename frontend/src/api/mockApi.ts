@@ -66,15 +66,23 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
     visible_candles: [], learner_level: null, learner_stance: null, days_uncovered_since_call: 0,
   };
 
+  /** The last two exchanges, trimmed, so a follow-up like "and the wicks?" has something to refer to. */
+  const chatContext = (earlier: { question: string; answer: string }[]): InstructorContext => {
+    const cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
+    const recent = earlier.slice(-2).map((e) => `Learner: ${cut(e.question, 160)} / Sense: ${cut(e.answer, 260)}`);
+    if (!recent.length) return homeContext;
+    return { ...homeContext, lesson: cut(`${homeContext.lesson}. Earlier in this chat: ${recent.join(' | ')}`, 1500) };
+  };
+
   return {
     listMissions: () => reply(missions),
 
-    async matchDifficulty(text) {
+    async matchDifficulty(text, earlier = []) {
       const match = matchMission(text);
       if (!live) return reply({ ...match, language: looksHindi(text) ? 'hi-IN' : 'en-IN' });
       const [language, answer] = await Promise.all([
         languageOf(text),
-        live.ask(text, homeContext).catch((error) => { console.warn('[ChartSense] Sarvam instructor unavailable on the home screen.', error); return undefined; }),
+        live.ask(text, chatContext(earlier)).catch((error) => { console.warn('[ChartSense] Sarvam instructor unavailable on the home screen.', error); return undefined; }),
       ]);
       return { ...match, language, answer };
     },

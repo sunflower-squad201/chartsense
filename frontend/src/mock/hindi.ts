@@ -4,6 +4,12 @@
  */
 const words: Record<string, string> = {
   // Home
+  'New chat': 'नई बातचीत', 'Lessons': 'पाठ', 'Market workspace': 'मार्केट वर्कस्पेस', 'Recent': 'हाल की बातचीत',
+  'Your questions are kept here, in this browser only.': 'आपके सवाल यहीं रखे जाते हैं, सिर्फ़ इसी ब्राउज़र में।',
+  'Ask a follow-up': 'आगे पूछिए', 'Sense is thinking…': 'Sense सोच रहा है…',
+  'What is a candle?': 'कैंडल क्या होती है?', 'Why does price keep stopping at the same level?': 'कीमत बार-बार एक ही जगह क्यों रुकती है?',
+  'How do I know when a trend is changing?': 'कैसे पता चले कि रुख बदल रहा है?',
+  'That did not go through. Try again, or pick a lesson.': 'यह नहीं हो पाया। फिर से कोशिश कीजिए, या कोई पाठ चुनिए।',
   'What shall we practise today?': 'आज क्या सीखें?',
   "You don't need to know where to start.": 'कहाँ से शुरू करना है, यह पता होना ज़रूरी नहीं।',
   "Tell me what you're struggling with, in any language": 'किसी भी भाषा में बताइए, क्या समझ नहीं आ रहा',

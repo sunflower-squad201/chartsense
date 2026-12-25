@@ -119,16 +119,17 @@ describe('the invisible ceiling lesson', () => {
 });
 
 describe('contexts fit the backend limits', () => {
-  it('keeps every lesson description within 600 characters', async () => {
+  it('keeps every lesson description within 1,500 characters, even deep into a chat', async () => {
     const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN'), transcribe: vi.fn() };
     const api = createMockApi(0, live);
     await api.matchDifficulty('What is a candle');
+    await api.matchDifficulty('and the wicks?', Array.from({ length: 6 }, () => ({ question: 'q'.repeat(900), answer: 'a'.repeat(900) })));
     for (const id of ['role-reversal', 'support-resistance'] as const) await api.ask((await api.startSession(id)).id, 'why?');
     for (const [, ctx] of live.ask.mock.calls) {
-      expect((ctx as InstructorContext).lesson.length).toBeLessThanOrEqual(600);
+      expect((ctx as InstructorContext).lesson.length).toBeLessThanOrEqual(1500);
       expect((ctx as InstructorContext).visible_candles.length).toBeLessThanOrEqual(60);
     }
-    expect(live.ask).toHaveBeenCalledTimes(3);
+    expect(live.ask).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -148,5 +149,19 @@ describe('speech to text', () => {
     const live = createLiveServices('', fetcher as unknown as typeof fetch);
     await expect(live.transcribe(new Blob(['x'], { type: 'audio/webm' }), 'ta-IN')).rejects.toThrow('HTTP 502');
     expect((fetcher.mock.calls[0] as unknown as [string])[0]).toBe('/api/transcribe?language=ta-IN');
+  });
+});
+
+describe('home chat follow-ups', () => {
+  it('sends the last two exchanges with a follow-up question', async () => {
+    const live = services();
+    const api = createMockApi(0, live);
+    await api.matchDifficulty('and the thin lines?', [
+      { question: 'first', answer: 'one' }, { question: 'What is a candle', answer: 'A candle shows one day of price.' }, { question: 'Why green?', answer: 'Price closed higher.' },
+    ]);
+    const lesson = ((live.ask as ReturnType<typeof vi.fn>).mock.calls[0][1] as InstructorContext).lesson;
+    expect(lesson).toContain('A candle shows one day of price.');
+    expect(lesson).toContain('Price closed higher.');
+    expect(lesson).not.toContain('Learner: first');
   });
 });

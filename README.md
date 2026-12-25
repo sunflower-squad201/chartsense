@@ -3,7 +3,9 @@
 ChartSense is a scenario-based market education simulator. A beginner picks a question, watches a guided lesson replayed on a chart, marks a level, makes a call, and uncovers the hidden days one at a time. The local app includes:
 
 - Two playable lessons, **The invisible ceiling** (support and resistance) and **Changing sides** (role reversal). Their guided steps are scripted.
-- A Sarvam instructor that answers questions on the home screen and inside lessons, in the learner's language, using only the days on screen.
+- A home screen that works as a chat: ask Sense anything about charts, get an answer and a lesson to try, and come back to saved chats from the sidebar.
+- A Sarvam instructor that answers questions in the home chat and inside lessons, in the learner's language, using only the days on screen.
+- Voice input in all 23 languages through Sarvam Saaras.
 - An interface in all 23 languages Sarvam supports. The language switches automatically to the one the learner types in, or can be picked from the menu.
 - A chart workspace backed by a validated synthetic market dataset.
 
@@ -11,7 +13,7 @@ ChartSense is a scenario-based market education simulator. A beginner picks a qu
 
 | Product | Where | Status |
 | --- | --- | --- |
-| `sarvam-105b-conversations` chat | `POST /instructor`: the home-screen box and the lesson's **Ask** field | Live |
+| `sarvam-105b-conversations` chat | `POST /instructor`: the home chat and the lesson's **Ask** field | Live |
 | Mayura (`mayura:v1`, classic colloquial) | `POST /api/translate` for English plus 10 Indic languages | Live, cached in `backend/.cache/` |
 | Sarvam Translate (`sarvam-translate:v1`) | `POST /api/translate` for the other 12 languages, and as Mayura's fallback | Live, cached |
 | Text language identification | `POST /api/detect-language`, switches the interface to the learner's language | Live |

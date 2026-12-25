@@ -4,6 +4,10 @@ import { askInstructor } from '../api';
 import type { InstructorContext } from '../api/instructorApi';
 import { MARKET_TIMEFRAMES, marketApi, type MarketSeries, type MarketTimeframe } from '../api/marketApi';
 import { CandleChart, describeDrawing, type Drawing, type DrawingDraft, type Tool } from '../chart/CandleChart';
+import { loadDrawings, nextDrawingId, saveDrawings } from '../chart/savedDrawings';
+
+/** The workspace shows one market for now. Drawings are saved per instrument. */
+const INSTRUMENT = 'DEMO/USD';
 import { SpokenField } from '../voice/SpokenField';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: MarketSeries } | { kind: 'error'; message: string };
@@ -30,7 +34,7 @@ export function MarketWorkspace({ picker, onLeave }: { picker: ReactNode; onLeav
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [timeframe, setTimeframe] = useState<MarketTimeframe>('15m');
-  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(INSTRUMENT));
   const [tool, setTool] = useState<Tool>('cursor');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [panel, setPanel] = useState<Panel>('drawings');
@@ -38,7 +42,8 @@ export function MarketWorkspace({ picker, onLeave }: { picker: ReactNode; onLeav
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [asking, setAsking] = useState(false);
-  const nextId = useRef(1);
+  const nextId = useRef(nextDrawingId(drawings));
+  useEffect(() => { saveDrawings(INSTRUMENT, drawings); }, [drawings]);
   const body = useRef<HTMLDivElement>(null);
   const tf = MARKET_TIMEFRAMES.find((t) => t.id === timeframe)!;
 

@@ -40,7 +40,7 @@ selection) and a full-screen button. Lightweight Charts has no drawing tools, so
 over the chart, stored as time and price and redrawn whenever the chart's mapping changes, so they stay in place across
 pan, zoom and timeframe. Horizontal lines are the chart's own price lines, with their price on the axis. Trend lines
 and areas draw with two clicks or one drag. **Ask Sense** sends the latest 60 candles of the current timeframe and a
-plain description of every drawing to `/instructor`. Drawings and the conversation are not saved yet. Moving a drawing
+plain description of every drawing to `/instructor`. Drawings are saved in this browser's `localStorage` per instrument (`src/chart/savedDrawings.ts`, up to 200; unreadable entries are dropped) and come back on any timeframe. The Ask Sense conversation is not saved. Moving a drawing
 after placing it is not supported yet: delete it and draw again.
 
 A lesson opens close, on about 30 large candles, and widens as days appear.

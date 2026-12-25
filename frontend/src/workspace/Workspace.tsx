@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { usesMockLessons, type Mission } from '../api';
+import { usesLiveInstructor, usesMockLessons, type Mission } from '../api';
 import { MarketChart } from '../chart/MarketChart';
 import { timeframes } from '../chart/timeframes';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
@@ -50,7 +50,7 @@ export function Workspace({ mission, picker, onLeave }: { mission: Mission; pick
       </div>
       <Coach s={s} context={mission.topic} onLeave={onLeave} />
       <ReplayBar s={s} />
-      <footer className="foot"><span>{t('Synthetic data, not a real market')}{usesMockLessons && ' · Scripted instructor'}</span><span>{t(state)}</span></footer>
+      <footer className="foot"><span>{t('Synthetic data, not a real market')}{usesMockLessons && (usesLiveInstructor ? ' · Questions answered by Sarvam' : ' · Scripted instructor')}</span><span>{t(state)}</span></footer>
     </main>
   );
 }

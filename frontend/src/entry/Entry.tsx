@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { api, usesMockLessons, type Mission, type MissionId } from '../api';
+import { api, usesLiveInstructor, usesMockLessons, type Mission, type MissionId } from '../api';
 import { PreviewChart } from '../chart/PreviewChart';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
 import { useDictation } from '../voice/useVoice';
@@ -65,7 +65,7 @@ export function Entry({ missions, selected, picker, onSelect, onStart, onOpenMar
           </article>
         ))}
       </section>
-      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles and a scripted instructor. Microphone input uses browser speech recognition when supported.</p>}
+      {usesMockLessons && <p className="prototype-note">Preview lessons use synthetic candles. {usesLiveInstructor ? 'Questions you ask go to the Sarvam instructor; the guided steps are scripted.' : 'The instructor is scripted.'} Microphone input uses browser speech recognition when supported.</p>}
     </main>
   );
 }

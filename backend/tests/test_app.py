@@ -59,7 +59,7 @@ class ApplicationTests(TestCase):
             self.assertEqual(str(request.url), "https://api.sarvam.ai/v2/chat/completions")
             self.assertEqual(request.headers["api-subscription-key"], TEST_KEY)
             body = json.loads(request.content)
-            self.assertEqual(body["model"], "sarvam-105b")
+            self.assertEqual(body["model"], "sarvam-105b-conversations")
             self.assertEqual([message["role"] for message in body["messages"]], ["system", "user"])
             self.assertEqual(body["messages"][1]["content"], "What is an open price?")
             self.assertEqual(body["max_tokens"], 2000)
@@ -115,3 +115,42 @@ class ApplicationTests(TestCase):
         response = self.post_with_transport(lambda request: httpx.Response(200, text="not json"))
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["detail"]["code"], "provider_payload")
+
+    def test_chart_context_goes_into_the_system_message_only(self):
+        context = {
+            "lesson": "When a ceiling becomes a floor",
+            "visible_candles": [{"day": 7, "open": 410.0, "high": 413.5, "low": 409.25, "close": 412.0}],
+            "learner_level": 412.0,
+            "learner_stance": "holds",
+            "days_uncovered_since_call": 2,
+        }
+
+        def handler(request):
+            messages = json.loads(request.content)["messages"]
+            self.assertEqual(messages[1]["content"], "Why does the line matter?")
+            system = messages[0]["content"]
+            for expected in ("When a ceiling becomes a floor", "7: 410.00 413.50 409.25 412.00", "line at 412.00",
+                             "turn at their line", "since that call: 2"):
+                self.assertIn(expected, system)
+            return httpx.Response(200, json=completion("It marks where price turned before."))
+
+        reply = partial(generate_reply, transport=httpx.MockTransport(handler))
+        with patch("backend.app.generate_reply", side_effect=reply), patch.dict(os.environ, {"SARVAM_API_KEY": TEST_KEY}):
+            response = self.client.post("/instructor", json={"message": "Why does the line matter?", "context": context})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"reply": "It marks where price turned before."})
+
+    def test_invalid_context_is_rejected_before_using_provider(self):
+        candle = {"day": 1, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0}
+        bad = [
+            {"lesson": "x", "visible_candles": [candle] * 61},
+            {"lesson": "x", "visible_candles": [{**candle, "hidden": True}]},
+            {"lesson": "x", "visible_candles": [], "learner_stance": "moon"},
+            {"lesson": "", "visible_candles": []},
+        ]
+        with patch("backend.app.generate_reply") as provider:
+            for context in bad:
+                with self.subTest(context=context):
+                    response = self.client.post("/instructor", json={"message": "hi", "context": context})
+                    self.assertEqual(response.status_code, 422)
+        provider.assert_not_called()

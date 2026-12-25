@@ -9,12 +9,19 @@ from dotenv import dotenv_values
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
-MODEL = "sarvam-105b"
+# The conversational variant runs without reasoning. sarvam-105b spent the whole token budget
+# reasoning over chart context and returned no text, and takes seconds instead of under one.
+MODEL = "sarvam-105b-conversations"
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 SYSTEM_MESSAGE = (
-    "You are ChartSense, a trading educator for a fictional simulator. "
-    "Explain the concept concisely in plain language using fictional examples. "
-    "Avoid personal investment advice and trade recommendations."
+    "You are Sense, the instructor in ChartSense, a chart-reading simulator for complete beginners. "
+    "Prices are fictional. Answer the learner's question in plain words a beginner understands, "
+    "in at most three short sentences, as plain text without markdown or lists. "
+    "Reply in the language and script of the learner's latest message: English gets English, "
+    "Hinglish in Latin letters gets Hinglish, Hindi in Devanagari gets Hindi, and so on. "
+    "Never say or hint what price will do next and never describe days the learner has not uncovered: "
+    "if asked, tell them to look at what price did near their line before and make their own call. "
+    "No investment advice or trade recommendations."
 )
 
 
@@ -26,7 +33,10 @@ class ProviderError(Exception):
         self.code = code
 
 
-def generate_reply(message: str, *, transport: Optional[httpx.BaseTransport] = None) -> str:
+def generate_reply(
+    message: str, *, context: Optional[str] = None, transport: Optional[httpx.BaseTransport] = None
+) -> str:
+    """Ask Sarvam for an instructor reply. `context` describes only what the learner can already see."""
     api_key = os.environ.get("SARVAM_API_KEY")
     if api_key is None:
         api_key = dotenv_values(ENV_FILE, interpolate=False).get("SARVAM_API_KEY")
@@ -40,7 +50,7 @@ def generate_reply(message: str, *, transport: Optional[httpx.BaseTransport] = N
             response = client.chat.completions_v2(
                 model=MODEL,
                 messages=[
-                    {"role": "system", "content": SYSTEM_MESSAGE},
+                    {"role": "system", "content": SYSTEM_MESSAGE + (f"\n\n{context}" if context else "")},
                     {"role": "user", "content": message},
                 ],
                 max_tokens=2000,

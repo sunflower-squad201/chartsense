@@ -3,18 +3,21 @@ import { matchMission, missions } from '../mock/missions';
 import { RECENT_FROM, reversalEndings, reversalHistory } from '../mock/series';
 import { daysThrough, describeEnding, turnsNear } from '../mock/coach';
 import type { Candle, CoachReply, Mark, Phase, LessonBeat, Stance, TrainerApi } from './types';
+import type { AskInstructor, InstructorContext } from './instructorApi';
 
 /**
- * MOCK INSTRUCTOR. Deterministic rules, no model behind them.
- * It keeps the covered days to itself, exactly as the backend must:
- * a day leaves this module only through `uncoverNext`.
+ * MOCK INSTRUCTOR. Deterministic rules, no model behind them, except for free questions:
+ * pass `askInstructor` and `ask` goes to Sarvam through the backend, falling back to the
+ * scripted answers if it fails. It keeps the covered days to itself, exactly as the backend
+ * must: a day leaves this module only through `uncoverNext`, and the instructor context is
+ * built from uncovered days only.
  */
 interface Held {
   history: Candle[]; ending: 'held' | 'gaveWay'; shown: number; endings: number;
-  price: number; stance: Stance; asked: Set<string>;
+  price: number; stance: Stance; committed: boolean; asked: Set<string>;
 }
 
-export function createMockApi(latency = 120): TrainerApi {
+export function createMockApi(latency = 120, askInstructor?: AskInstructor): TrainerApi {
   const sessions = new Map<string, Held>();
   let n = 0;
   const get = (id: string) => {
@@ -56,6 +59,19 @@ export function createMockApi(latency = 120): TrainerApi {
     { words: /कैसे|मदद|करूँ|kaise|madad|do|click|help|stuck|start|how/i, reply: { text: 'Press play and watch. When it says "Your turn", the chart is yours. You can also pause and draw on it any time.' } },
   ];
 
+  /** The last 40 days on screen. Covered days are never included: only the uncovered part of the ending. */
+  const visibleContext = (s: Held): InstructorContext => {
+    const seen = [...s.history, ...future(s).slice(0, s.shown)].slice(-40);
+    const r2 = (x: number) => Math.round(x * 100) / 100;
+    return {
+      lesson: 'When a ceiling becomes a floor (role reversal): price returns to a level it used to turn at',
+      visible_candles: seen.map((c) => ({ day: c.index, open: r2(c.open), high: r2(c.high), low: r2(c.low), close: r2(c.close) })),
+      learner_level: s.price ? r2(s.price) : null,
+      learner_stance: s.committed ? s.stance : null,
+      days_uncovered_since_call: s.committed ? s.shown : 0,
+    };
+  };
+
   const hints: Partial<Record<Phase, CoachReply[]>> = {
     mark: [{ text: 'Click anywhere along the tops of 1, 2 and 3.', marks: peaks, focus: { ...alongTops, label: 'Click here' } }],
     decide: [{ text: 'Price stopped here three times on the way up, so buyers may step in and push it up again. Or there may be too few of them, and it falls through.', marks: peaks }],
@@ -70,7 +86,7 @@ export function createMockApi(latency = 120): TrainerApi {
     startSession(missionId) {
       if (missionId !== 'role-reversal') return Promise.reject(new Error('Only the role reversal mission is playable in this concept.'));
       const id = `mock-${++n}`;
-      sessions.set(id, { history: reversalHistory, ending: 'held', shown: 0, endings: 0, price: 0, stance: 'unsure', asked: new Set() });
+      sessions.set(id, { history: reversalHistory, ending: 'held', shown: 0, endings: 0, price: 0, stance: 'unsure', committed: false, asked: new Set() });
       return reply({
         id, missionId, history: reversalHistory, viewFrom: RECENT_FROM, covered: reversalEndings.held.length,
         priceRange: { min: 394, max: 427 },
@@ -94,7 +110,9 @@ export function createMockApi(latency = 120): TrainerApi {
     },
 
     commitView(id, { stance }) {
-      get(id).stance = stance;
+      const s = get(id);
+      s.stance = stance;
+      s.committed = true;
       return reply({ text: 'Your prediction is on the chart. Now uncover the hidden days, one at a time.' });
     },
 
@@ -129,11 +147,20 @@ export function createMockApi(latency = 120): TrainerApi {
       return reply(list[Math.min(step, list.length - 1)]);
     },
 
-    ask: (_id, question) =>
-      reply({
+    async ask(id, question) {
+      const language = looksHindi(question) ? 'hi-IN' : 'en-IN';
+      const scripted = () => reply({
         ...(answers.find((a) => a.words.test(question))?.reply ?? { text: 'I only know a few answers in this prototype. Try "What is a bar?" or "Why does the line matter?"' }),
-        language: looksHindi(question) ? 'hi-IN' : 'en-IN',
-      }),
+        language,
+      });
+      if (!askInstructor) return scripted();
+      try {
+        return { text: await askInstructor(question, visibleContext(get(id))), language };
+      } catch (error) {
+        console.warn('[ChartSense] Sarvam instructor unavailable, using the scripted answer.', error);
+        return scripted();
+      }
+    },
 
     summarise(id) {
       const s = get(id);

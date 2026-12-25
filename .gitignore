@@ -152,6 +152,8 @@ activemq-data/
 # Environments
 .env
 .envrc
+.env.*
+!.env.example
 .venv
 env/
 venv/
@@ -221,3 +223,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ChartSense local-only material. Prefer storing sensitive data outside this checkout.
+secrets/
+private/
+data/
+datasets/
+research/
+learner-data/
+*.pem
+*.key
+
+# Frontend dependencies and local OS files
+node_modules/
+.DS_Store

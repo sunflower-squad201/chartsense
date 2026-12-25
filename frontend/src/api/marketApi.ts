@@ -7,10 +7,21 @@ export interface MarketCandle {
   volume: number | null;
 }
 
+/** Intervals the backend builds from its 15-minute candles. */
+export const MARKET_TIMEFRAMES = [
+  { id: '15m', label: '15m', name: '15 minutes', seconds: 900, limit: 672 },
+  { id: '30m', label: '30m', name: '30 minutes', seconds: 1800, limit: 672 },
+  { id: '1h', label: '1H', name: '1 hour', seconds: 3600, limit: 720 },
+  { id: '4h', label: '4H', name: '4 hours', seconds: 14_400, limit: 360 },
+  { id: '1d', label: '1D', name: '1 day', seconds: 86_400, limit: 60 },
+] as const;
+export type MarketTimeframe = (typeof MARKET_TIMEFRAMES)[number]['id'];
+const stepOf = (tf: unknown) => MARKET_TIMEFRAMES.find((t) => t.id === tf)?.seconds;
+
 export interface MarketSeries {
   metadata: {
     instrument: string;
-    timeframe: '15m';
+    timeframe: MarketTimeframe;
     currency: string | null;
     source: string;
     data_kind: 'synthetic' | 'historical' | 'delayed' | 'live';
@@ -24,9 +35,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const optionalText = (value: unknown) => value === null || typeof value === 'string';
 
-function isCandle(row: unknown): row is MarketCandle {
+function isCandle(row: unknown, step: number): row is MarketCandle {
   return record(row) && number(row.timestamp) && row.timestamp >= 0 && row.timestamp <= 253_402_300_799
-    && row.timestamp % 900 === 0
+    && row.timestamp % step === 0
     && number(row.open) && number(row.high) && number(row.low) && number(row.close)
     && row.low <= Math.min(row.open, row.close) && row.high >= Math.max(row.open, row.close)
     && (row.volume === null || (number(row.volume) && row.volume >= 0));
@@ -35,24 +46,27 @@ function isCandle(row: unknown): row is MarketCandle {
 function isSeries(data: unknown): data is MarketSeries {
   if (!record(data) || !record(data.metadata) || !Array.isArray(data.candles)) return false;
   const { metadata, candles } = data;
-  return typeof metadata.instrument === 'string' && metadata.timeframe === '15m'
+  const step = stepOf(metadata.timeframe);
+  return step !== undefined && typeof metadata.instrument === 'string'
     && typeof metadata.source === 'string' && optionalText(metadata.currency) && optionalText(metadata.volume_unit)
     && ['synthetic', 'historical', 'delayed', 'live'].some((kind) => kind === metadata.data_kind)
-    && candles.every(isCandle)
+    && candles.every((row) => isCandle(row, step))
     && candles.every((row, index) => index === 0 || candles[index - 1].timestamp < row.timestamp);
 }
 
 export function createMarketApi(baseUrl = '', fetcher: typeof fetch = fetch) {
   const root = baseUrl.replace(/\/+$/, '');
   return {
-    async candles(signal?: AbortSignal): Promise<MarketSeries> {
-      const query = new URLSearchParams({ instrument: 'DEMO/USD', timeframe: '15m', limit: '96' });
+    /** Without a timeframe: the latest 96 fifteen-minute candles (one day). */
+    async candles(signal?: AbortSignal, timeframe?: MarketTimeframe): Promise<MarketSeries> {
+      const limit = timeframe ? MARKET_TIMEFRAMES.find((t) => t.id === timeframe)!.limit : 96;
+      const query = new URLSearchParams({ instrument: 'DEMO/USD', timeframe: timeframe ?? '15m', limit: String(limit) });
       const response = await fetcher(`${root}/api/market/candles?${query}`, {
         signal, cache: 'no-store', headers: { Accept: 'application/json' },
       });
       if (!response.ok) throw new Error(`Market data is unavailable (HTTP ${response.status}).`);
       const data: unknown = await response.json().catch(() => null);
-      if (!isSeries(data)) throw new Error('Market data has an unexpected format.');
+      if (!isSeries(data) || (timeframe && data.metadata.timeframe !== timeframe)) throw new Error('Market data has an unexpected format.');
       return data;
     },
   };

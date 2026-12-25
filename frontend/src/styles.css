@@ -349,7 +349,61 @@ button:disabled { cursor: default; }
 .market-source { border-top: 1px solid var(--rule); justify-content: space-between; }
 .market-source a { color: inherit; text-underline-offset: 3px; }
 .market-chart { min-width: 0; overflow: hidden; }
-.market-canvas { height: clamp(280px, 55vh, 680px); width: 100%; }
+.market-canvas { height: max(360px, calc(100dvh - 260px)); width: 100%; }
+.market-canvas-wrap { position: relative; }
+.market-body.full { position: fixed; inset: 0; z-index: 50; padding: 10px; background: var(--desk); overflow: hidden; }
+.market-body.full .market-grid { height: 100%; align-items: stretch; }
+.market-body.full .market-stage { display: flex; flex-direction: column; min-height: 0; }
+.market-body.full .market-work, .market-body.full .market-chart-area, .market-body.full .market-chart, .market-body.full .market-canvas-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.market-body.full .market-canvas { flex: 1; height: auto; min-height: 0; }
+.market-body.full .market-notes { max-height: 100%; }
+.market-work { display: flex; min-height: 0; }
+.market-body.full .market-work { flex-direction: row; }
+.market-chart-area { position: relative; flex: 1; min-width: 0; }
+.tool-rail { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; border-inline-end: 1px solid var(--rule); }
+.tool-gap { height: 1px; margin: 6px 4px; background: var(--rule); }
+.chart-icon { width: 36px; height: 36px; flex: none; display: grid; place-content: center; border-radius: 8px; color: var(--ink); }
+.chart-icon svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chart-icon:hover:not(:disabled) { background: var(--rule); }
+.chart-icon[aria-pressed='true'] { background: var(--learner); color: var(--on-learner); }
+.chart-icon:disabled { opacity: .35; }
+.timeframes { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--rule); }
+.timeframes button { min-width: 38px; min-height: 30px; padding: 0 8px; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.timeframes button:hover { color: var(--ink); }
+.timeframes button[aria-checked='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.market-instrument { align-items: center; }
+.ask-ai { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 9px; background: var(--button); color: var(--on-button); font-size: 14px; font-weight: 650; }
+.ask-ai svg { width: 16px; fill: currentColor; }
+.ask-ai[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--button); }
+.tool-hint { position: absolute; z-index: 6; top: 44px; left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 13px; pointer-events: none; white-space: nowrap; }
+.drawings { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.drawings.drawing { pointer-events: auto; cursor: crosshair; }
+.drawings .catch { fill: transparent; }
+.drawings .hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.drawings.drawing .hit, .drawings.drawing .shape { pointer-events: none; }
+.drawings .stroke { stroke: var(--learner); stroke-width: 2; stroke-linecap: round; }
+.drawings .shape { pointer-events: auto; cursor: pointer; }
+.drawings .selected .stroke { stroke-width: 3; }
+.drawings .area .fill { fill: color-mix(in oklab, var(--learner) 14%, transparent); stroke: var(--learner); stroke-width: 1.5; }
+.drawings .area.selected .fill { stroke-width: 2.5; fill: color-mix(in oklab, var(--learner) 20%, transparent); }
+.drawings text { font: 600 12px 'Figtree Variable', sans-serif; fill: var(--learner); }
+.drawings .handle { fill: var(--paper); stroke: var(--learner); stroke-width: 2; }
+.notes-tabs { display: flex; gap: 2px; padding: 2px; margin-bottom: 12px; border-radius: 9px; background: var(--rule); }
+.notes-tabs button { flex: 1; min-height: 34px; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.notes-tabs button[aria-selected='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.notes-empty { color: var(--soft); font-size: 14px; }
+.drawing-list li { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--rule); padding: 4px 0; }
+.drawing-list li.selected { background: color-mix(in oklab, var(--learner) 9%, transparent); border-radius: 8px; }
+.drawing-name { flex: 1; display: grid; text-align: start; padding: 6px 8px; font-size: 14px; text-decoration: none !important; }
+.drawing-name span { color: var(--soft); font-size: 13px; }
+.market-notes li .chart-icon { min-height: 36px; padding: 0; text-decoration: none; }
+.market-ask { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ask-log { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow: auto; }
+.market-body.full .ask-log { max-height: none; flex: 1; }
+.market-body.full .market-notes { display: flex; flex-direction: column; overflow: auto; }
+.ask-me { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: 14px; background: color-mix(in oklab, var(--desk) 32%, var(--paper)); font-size: 15px; }
+.ask-sense { font-size: 15px; line-height: 1.55; }
+.market-ask .field-box textarea { width: 100%; }
 .market-readout, .market-readout output { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .market-readout { padding: 6px 16px; border-block: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
 .market-candle-controls { display: flex; gap: 4px; }

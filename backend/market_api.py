@@ -8,7 +8,7 @@ from time import perf_counter
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from .market_models import CandleSeries
+from .market_models import TIMEFRAME_SECONDS, Candle, CandleSeries
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 FIXTURE = Path(__file__).with_name("fixtures") / "synthetic_15m.json"
@@ -24,6 +24,29 @@ def load_synthetic_series() -> CandleSeries:
     return series
 
 
+def aggregate(series: CandleSeries, timeframe: str) -> CandleSeries:
+    """Group 15-minute candles into a longer UTC interval. A bucket opens on its own boundary."""
+    if timeframe == "15m":
+        return series
+    step = TIMEFRAME_SECONDS[timeframe]
+    buckets = []
+    for candle in series.candles:
+        start = candle.timestamp - candle.timestamp % step
+        if buckets and buckets[-1][0] == start:
+            buckets[-1][1].append(candle)
+        else:
+            buckets.append((start, [candle]))
+    candles = tuple(
+        Candle(
+            timestamp=start, open=rows[0].open, close=rows[-1].close,
+            high=max(r.high for r in rows), low=min(r.low for r in rows),
+            volume=None if any(r.volume is None for r in rows) else round(sum(r.volume for r in rows), 8),
+        )
+        for start, rows in buckets
+    )
+    return CandleSeries(metadata=series.metadata.model_copy(update={"timeframe": timeframe}), candles=candles)
+
+
 @router.get("/candles", response_model=CandleSeries, responses={
     404: {"description": "Unsupported instrument or timeframe"},
     503: {"description": "Dataset unavailable or invalid"},
@@ -31,15 +54,15 @@ def load_synthetic_series() -> CandleSeries:
 def get_candles(
     instrument: Annotated[str, Query(pattern=r"^[A-Z0-9]{2,12}/[A-Z0-9]{2,12}$")] = "DEMO/USD",
     timeframe: Annotated[str, Query(pattern=r"^[1-9][0-9]{0,2}[mhdw]$")] = "15m",
-    limit: Annotated[int, Query(ge=1, le=200)] = 96,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 96,
 ) -> CandleSeries:
     started = perf_counter()
     status = 500
     result = "internal_error"
     try:
-        if instrument != "DEMO/USD" or timeframe != "15m":
+        if instrument != "DEMO/USD" or timeframe not in TIMEFRAME_SECONDS:
             raise HTTPException(404, detail={"code": "unsupported_series", "message": "This market or timeframe is unavailable."})
-        series = load_synthetic_series()
+        series = aggregate(load_synthetic_series(), timeframe)
         window = CandleSeries(metadata=series.metadata, candles=series.candles[-limit:])
         status, result = 200, "ok"
         return window

@@ -7,7 +7,7 @@ ChartSense is a scenario-based market education simulator. A beginner picks a qu
 - A Sarvam instructor that answers questions in the home chat and inside lessons, in the learner's language, using only the days on screen.
 - Voice input in all 23 languages through Sarvam Saaras.
 - An interface in all 23 languages Sarvam supports. The language switches automatically to the one the learner types in, or can be picked from the menu.
-- A chart workspace backed by a validated synthetic market dataset.
+- A TradingView-style market workspace: 15m to 1D timeframes over 60 days of synthetic data, horizontal line, trend line and area tools, full screen, and **Ask Sense** about the chart and your drawings.
 
 ## Sarvam products in use
 

@@ -12,5 +12,7 @@ const live = usesLiveInstructor ? createLiveServices(import.meta.env.VITE_API_BA
 export const api: TrainerApi = baseUrl ? createHttpApi(baseUrl) : createMockApi(120, live);
 /** Sarvam Saaras speech to text, when the backend is connected. Otherwise the browser's own recogniser. */
 export const transcribe = live?.transcribe;
+/** The Sarvam instructor, for questions outside a lesson such as the market workspace. */
+export const askInstructor = live?.ask;
 export const usesMockLessons = !baseUrl;
 export * from './types';

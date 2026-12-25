@@ -2,13 +2,13 @@
 
 ## Market candles
 
-`GET /api/market/candles` reads a validated fixture. It has no request body and accepts these query parameters.
+`GET /api/market/candles` reads a validated fixture: 60 days (5,760 fifteen-minute candles) of synthetic `DEMO/USD`. The last day is the original v1 fixture; the 59 before it come from `backend/fixtures/generate_synthetic.py`, which is deterministic. It has no request body and accepts these query parameters.
 
 | Parameter | Default | Accepted values |
 | --- | --- | --- |
 | `instrument` | `DEMO/USD` | Available series is `DEMO/USD`. Other well-formed market pairs return `404`. |
-| `timeframe` | `15m` | Available timeframe is `15m`. Other well-formed intervals return `404`. |
-| `limit` | `96` | Integer from `1` through `200`. Returns up to this many candles, taking the most recent rows and preserving ascending order. |
+| `timeframe` | `15m` | `15m`, `30m`, `1h`, `4h` or `1d`. The fixture stores 15-minute candles; longer ones are built from them on UTC boundaries (open of the first, close of the last, highest high, lowest low). Other well-formed intervals return `404`. |
+| `limit` | `96` | Integer from `1` through `2000`. Returns up to this many candles, taking the most recent rows and preserving ascending order. |
 
 The JSON response contains `metadata` and `candles`. Each candle has a UTC Unix-seconds opening `timestamp`, numeric `open`, `high`, `low`, `close`, and a numeric or `null` `volume`. Series metadata includes `instrument`, `timeframe`, `currency`, `data_kind`, `source`, and `volume_unit`. The synthetic fixture reports no volume. FastAPI derives the response schema from `CandleSeries`.
 

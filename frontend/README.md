@@ -1,6 +1,6 @@
 # ChartSense frontend
 
-The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic 15-minute candles from FastAPI and lets you add or remove price levels. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
+The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic candles from FastAPI on 15m, 30m, 1H, 4H or 1D, with drawing tools, full screen and an Ask Sense panel. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
 
 The home screen is a chat: saved chats on the left (kept in this browser's `localStorage`, up to 30), the conversation in the middle, and the lessons on the right. Each answer suggests a lesson, and follow-ups send the last two exchanges to Sarvam so they make sense.
 
@@ -33,6 +33,15 @@ on paper: the thread. An empty chat shows the headline, the composer and three s
 composer sits at the bottom. Each answer carries a lesson card, shown once per lesson per chat. On the right: the five
 lessons, with the suggested one outlined. Below 1180px the lessons panel slides over the thread; below 900px the
 sidebar does too. `matchDifficulty(text, earlier)` sends the last two exchanges so follow-ups make sense.
+
+Market workspace (`src/workspace/MarketWorkspace.tsx`, `src/chart/CandleChart.tsx`): a timeframe switcher, a tool rail
+(cursor V, horizontal line H, trend line T, area A, delete selected, remove all; Esc backs out, Delete removes the
+selection) and a full-screen button. Lightweight Charts has no drawing tools, so trend lines and areas are an SVG layer
+over the chart, stored as time and price and redrawn whenever the chart's mapping changes, so they stay in place across
+pan, zoom and timeframe. Horizontal lines are the chart's own price lines, with their price on the axis. Trend lines
+and areas draw with two clicks or one drag. **Ask Sense** sends the latest 60 candles of the current timeframe and a
+plain description of every drawing to `/instructor`. Drawings and the conversation are not saved yet. Moving a drawing
+after placing it is not supported yet: delete it and draw again.
 
 A lesson opens close, on about 30 large candles, and widens as days appear.
 

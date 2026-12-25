@@ -33,3 +33,22 @@ describe('market API client', () => {
     }
   });
 });
+
+describe('market timeframes', () => {
+  const series = (timeframe: string, timestamps: number[]) => ({
+    metadata: { instrument: 'DEMO/USD', timeframe, currency: 'USD', source: 'test', data_kind: 'synthetic', volume_unit: null },
+    candles: timestamps.map((timestamp) => ({ timestamp, open: 1, high: 2, low: 0.5, close: 1.5, volume: null })),
+  });
+  it('asks for the timeframe with enough candles to scroll back', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(series('1h', [3600, 7200]))));
+    const data = await createMarketApi('', fetcher as unknown as typeof fetch).candles(undefined, '1h');
+    expect(data.metadata.timeframe).toBe('1h');
+    expect((fetcher.mock.calls[0] as unknown as [string])[0]).toBe('/api/market/candles?instrument=DEMO%2FUSD&timeframe=1h&limit=720');
+  });
+  it('rejects candles off the timeframe boundary, or a different timeframe than asked', async () => {
+    const off = vi.fn(async () => new Response(JSON.stringify(series('1h', [900]))));
+    await expect(createMarketApi('', off as unknown as typeof fetch).candles(undefined, '1h')).rejects.toThrow('unexpected format');
+    const other = vi.fn(async () => new Response(JSON.stringify(series('4h', [14_400]))));
+    await expect(createMarketApi('', other as unknown as typeof fetch).candles(undefined, '1h')).rejects.toThrow('unexpected format');
+  });
+});

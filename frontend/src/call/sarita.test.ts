@@ -6,7 +6,7 @@ describe('calling Sarita', () => {
     expect(readPhone('+91 00000 12345')).toEqual({ href: 'tel:+910000012345', shown: '+91 00000 12345' });
   });
   it('hides the button without a usable number', () => {
-    for (const x of [undefined, '', 'call me', '123']) expect(readPhone(x)).toBeNull();
+    for (const x of [undefined, '', 'call me', '123', '+91 00000 12345 ext 12', '0000012345', 'abc919876543210', '++919876543210']) expect(readPhone(x)).toBeNull();
   });
   it('dials on phones, in either orientation, and shows a code on tablets and laptops', () => {
     expect(isPhone(true, 390, 844)).toBe(true);

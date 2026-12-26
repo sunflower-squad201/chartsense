@@ -17,6 +17,7 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
   const hinglish = language.code === 'hi-IN' && preferHinglish;
   const root = useRef<HTMLElement>(null);
   const visit = useRef<ReturnType<typeof mountFirstVisit> | null>(null);
+  const callOpen = useRef(false);
   const text = useRef((line: Line) => line[1]);
   text.current = (line) => firstVisitText(line, language.code, hinglish, t);
   const say = (h: string, e: string) => text.current([h, e]);
@@ -36,7 +37,7 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
   useEffect(() => {
     const v = mountFirstVisit(root.current!, { text: (l) => text.current(l), speak: (l) => speak.current(l), hush, onDone: markFirstVisitDone, onNext: () => next.current() });
     visit.current = v;
-    const away = () => v.hold(document.hidden);
+    const away = () => v.hold(document.hidden || callOpen.current);
     document.addEventListener('visibilitychange', away);
     return () => { document.removeEventListener('visibilitychange', away); v.destroy(); visit.current = null; };
   }, []);
@@ -53,7 +54,8 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
         <h1>{t('Your first chart')}</h1>
         <nav id="steps" aria-label={t('Parts of this lesson')} />
         <CallSarita from="first-visit" look="compact" about={say('ChartSense pe mera pehla chart chal raha hai, aur candle samajh nahi aayi.', 'I am on my first chart in ChartSense, and I did not understand candles.')}
-          onCall={() => visit.current?.hold(true)} onClose={() => visit.current?.hold(false)} />
+          onCall={() => { callOpen.current = true; visit.current?.hold(true); }}
+          onClose={() => { callOpen.current = false; visit.current?.hold(document.hidden); }} />
       </header>
       <div id="stage" className="fv-stage">
         <svg id="c" role="img" aria-label={t('Practice price chart')} />

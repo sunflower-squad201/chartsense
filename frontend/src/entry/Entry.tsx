@@ -76,7 +76,9 @@ export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, 
           <button type="button" className="round" aria-pressed={voice.listening} aria-label={voice.listening ? 'Stop listening' : 'Speak instead of typing'} onClick={voice.toggle}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" /></svg>
           </button>
-          <CallSarita from={messages.length ? 'chat' : 'home'} look="composer" about={messages.length ? `${t('I was asking in ChartSense:')} ${chats.active?.title ?? ''}` : undefined} />
+          <CallSarita from={messages.length ? 'chat' : 'home'} look="composer"
+            about={messages.length ? t('I have a question about something I was learning in ChartSense.') : t('I am new to charts. Can you explain how they work?')}
+            nextStep={next ? { label: next.name, go: next.go } : undefined} />
           <button className="round send" disabled={busy || !text.trim()} aria-label="Send"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg></button>
         </div>
       </form>

@@ -2,8 +2,10 @@ import { useSyncExternalStore } from 'react';
 
 /** Sarita's phone line, set per environment. Anyone who opens the app can read it, so treat it as public. */
 export function readPhone(raw: string | undefined): { href: string; shown: string } | null {
-  const digits = (raw ?? '').replace(/[^\d]/g, '');
-  if (digits.length < 8 || digits.length > 15) return null;
+  const text = (raw ?? '').trim();
+  if (!/^\+?[\d\s().-]+$/.test(text)) return null;
+  const digits = text.replace(/[^\d]/g, '');
+  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
   const shown = digits.length === 12 && digits.startsWith('91') ? `+91 ${digits.slice(2, 7)} ${digits.slice(7)}` : `+${digits}`;
   return { href: `tel:+${digits}`, shown };
 }

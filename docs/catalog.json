@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "lessons": ["first", "support-resistance", "role-reversal", "failed-breakout", "insufficient-evidence", "waiting"],
+  "concepts": {
+    "candle_reading": "first",
+    "support": "support-resistance",
+    "resistance": "support-resistance",
+    "role_reversal": "role-reversal",
+    "failed_breakout": "failed-breakout",
+    "insufficient_evidence": "insufficient-evidence",
+    "waiting": "waiting"
+  },
+  "proficiency": ["new", "beginner", "developing", "unknown"],
+  "confidence": ["low", "medium", "high"],
+  "assessment": ["sound", "partial", "unsupported"]
+}

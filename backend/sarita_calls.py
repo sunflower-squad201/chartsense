@@ -124,6 +124,18 @@ def _web_reference(data: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+BRIEFING_VALUES = {"true": True, "yes": True, "false": False, "no": False}
+
+
+def briefing_value(value: Any) -> Optional[bool]:
+    """Sarita reports `briefing_delivered` as "yes"/"no" (live agent) or "true"/"false"; JSON booleans too."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return BRIEFING_VALUES.get(value.strip().lower())
+    return None
+
+
 def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deployment: str) -> InboundCallResult:
     """Call after verification only; return a safe projection.
 
@@ -155,9 +167,11 @@ def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deploymen
     output = data.get("output_agent_variables")
     # Neither dict is ever stored; read allowlisted typed values only.
     reported = {**(final if isinstance(final, dict) else {}), **(output if isinstance(output, dict) else {})}
-    brief = reported.get("briefing_delivered")
-    if isinstance(brief, str) and brief.strip().lower() in ("true", "false"):
-        brief = brief.strip().lower() == "true"
+    brief = briefing_value(reported.get("briefing_delivered"))
+    # Sarita's live agent (version 6) reports topics as `topics_asked`; the
+    # proposed `topics_discussed` is accepted too, and wins when both exist.
+    if reported.get("topics_discussed") in (None, "", []) and reported.get("topics_asked") not in (None, ""):
+        reported = {**reported, "topics_discussed": reported.get("topics_asked")}
     recommendation = validate_recommendation(reported)
     # Output variables carry no confidence; a named lesson from the full call is "medium".
     recommendation["confidence"] = "medium" if recommendation["recommended_lesson"] else "low"
@@ -166,7 +180,7 @@ def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deploymen
     is_phone = isinstance(phone, str) and bool(phone.strip())
     digest = hashlib.sha256(f"{expected_agent}\0{expected_deployment}\0{interaction}".encode("utf-8")).hexdigest()
     return InboundCallResult(
-        digest, round(duration), brief if isinstance(brief, bool) else None, _lesson_ids(topics),
+        digest, round(duration), brief, _lesson_ids(topics),
         recommendation=recommendation,
         call_summary=safe_text(reported.get("call_summary"), MAX_SUMMARY),
         is_phone=is_phone,

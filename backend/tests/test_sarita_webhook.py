@@ -51,10 +51,22 @@ class WebhookValidatorTests(TestCase):
 
     def test_briefing_delivered_accepts_enum_strings_and_booleans(self):
         for value, expected in (("true", True), ("FALSE", False), (True, True), (False, False),
-                                ("yes", None), (1, None)):
+                                ("yes", True), ("No", False), ("maybe", None), (1, None)):
             raw = web_payload(output_agent_variables={**VARS, "briefing_delivered": value})
             result = parse_inbound_result(raw, expected_agent=TEST_AGENT_ID, expected_deployment=DEPLOYMENT)
             self.assertIs(result.briefing_delivered, expected)
+
+    def test_live_agent_variables_topics_asked_and_yes_no(self):
+        # Shape of Sarita's live agent (version 6): only call_summary, briefing_delivered, topics_asked.
+        live = {"call_summary": "The learner asked how candles show price.", "briefing_delivered": "yes",
+                "topics_asked": "Candlestick, support and resistance, crypto tips"}
+        result = parse_inbound_result(web_payload(output_agent_variables=live),
+                                      expected_agent=TEST_AGENT_ID, expected_deployment=DEPLOYMENT)
+        self.assertIs(result.briefing_delivered, True)
+        self.assertEqual(result.recommendation["topics_discussed"], ["candle_reading", "support", "resistance"])
+        self.assertIsNone(result.recommendation["recommended_lesson"])
+        self.assertEqual(result.recommendation["confidence"], "low")
+        self.assertEqual(result.lesson_ids, ("first", "support-resistance"))
 
     def test_none_and_unknown_lessons_are_null(self):
         for value in ("none", "trade-signals"):

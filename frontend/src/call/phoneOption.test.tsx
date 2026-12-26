@@ -17,8 +17,13 @@ describe('Call on your phone', () => {
   it('on a computer: a QR code to scan, the number and Copy number, no dial button', () => {
     const out = html(false);
     expect(out).toContain('class="call-code"');
-    expect(out).toContain('+91 79658 64935');
     expect(out).toContain('Copy number');
     expect(out).not.toContain('call-dial');
+  });
+  it('never shows the number as text, on any device', () => {
+    for (const onPhone of [true, false]) {
+      const out = html(onPhone).replace(/href="tel:[^"]*"/g, '');
+      expect(out).not.toMatch(/79658|64935|\+91/);
+    }
   });
 });

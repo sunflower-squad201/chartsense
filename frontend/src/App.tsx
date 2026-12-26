@@ -92,8 +92,7 @@ function Shell() {
   }, [auth.session]);
   const gateDialog = gate && auth.client && !auth.session ? (
     <AccountDialog key="gate" session={null} client={auth.client} recovery={false} onRecovered={() => {}} onProgressChanged={() => {}}
-      onClose={() => { writePending(null); setGate(null); }}
-      gate={{ onGuest: () => { const i = gate; writePending(null); setGate(null); runIntent(i); } }} />
+      onClose={() => { writePending(null); setGate(null); }} gate />
   ) : null;
   return <LearningNavProvider value={nav}>{screen()}{gateDialog}</LearningNavProvider>;
 

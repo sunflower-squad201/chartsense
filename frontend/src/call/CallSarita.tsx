@@ -148,13 +148,13 @@ export function PhoneOption({ from, about, onPhone }: Pick<Props, 'from' | 'abou
       {/* On a phone the dialler opens with the number already typed: tel: links never place the call by themselves. */}
       {onPhone && <a className="main call-dial" href={phone!.href} onClick={dial}>{handset}{t('Call Sarita')}</a>}
       {/* Always dark on white, whatever the look: cameras need it. */}
-      {!onPhone && <svg className="call-code" viewBox={`0 0 ${code.size} ${code.size}`} role="img" aria-label={`${t('Code that calls')} ${phone!.shown}`} shapeRendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d={code.d} fill="#000" /></svg>}
+      {!onPhone && <svg className="call-code" viewBox={`0 0 ${code.size} ${code.size}`} role="img" aria-label={t('Code that calls Sarita')} shapeRendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d={code.d} fill="#000" /></svg>}
+      {/* The number itself is not shown: the code, Copy number, or (on phones) the Call button. */}
       <div className="call-number">
-        <a href={phone!.href} onClick={dial}>{phone!.shown}</a>
         <button className="tool" onClick={() => void copy()}>{t(copied === 'yes' ? 'Copied' : 'Copy number')}</button>
       </div>
       <p className="sr-only" role="status">{copied === 'yes' ? t('Copied') : ''}</p>
-      {copied === 'no' && <p>{t('Copying is blocked here. Type the number into your phone.')}</p>}
+      {copied === 'no' && <p>{t('Copying is blocked here. Scan the code with your phone instead.')}</p>}
       <p className="call-say">{t('She cannot see your screen, so you could start with:')} <b dir="auto">“{about ?? t('I am new to charts. Can you explain how they work?')}”</b></p>
       <p className="call-note">{t('Sarita is an AI voice guide. Your normal call charges may apply. ChartSense does not automatically link this phone conversation to your lessons.')}</p>
     </div>

@@ -1,13 +1,13 @@
-"""Signed Sarita inbound endpoint and truthful provider capability flags."""
-from collections import OrderedDict
-from threading import Lock
-import time
+"""Signed Sarita call-ended webhook and truthful provider capability flags."""
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 
+from . import sarita_store
+from .guest import guest_secret, reference_hash
 from .sarita_calls import (
     MAX_WEBHOOK_BYTES,
-    REPLAY_SECONDS,
+    PHONE,
     WebhookError,
     agent_id,
     configured_value,
@@ -16,34 +16,30 @@ from .sarita_calls import (
     settings,
     verify_signature,
 )
+from .sarita_voice import limit_setting, voice_ready
 
 router = APIRouter()
 
-# A bounded, process-local replay cache. Only hashed IDs are kept; no phone
-# numbers, transcript, summary, recording URL, or topic values are stored.
-# A future DB-enabled linked delivery must deduplicate persistently.
-_seen = OrderedDict()
-_seen_lock = Lock()
-MAX_SEEN = 4096
 
-
-def _seen_before(key: str) -> bool:
-    now = time.monotonic()
-    with _seen_lock:
-        while _seen and next(iter(_seen.values())) < now - REPLAY_SECONDS * 2:
-            _seen.popitem(last=False)
-        if key in _seen:
-            return True
-        _seen[key] = now
-        while len(_seen) > MAX_SEEN:
-            _seen.popitem(last=False)
-    return False
+def phone_ready(config) -> bool:
+    number = configured_value(config, "SARITA_AGENT_PHONE") or configured_value(config, "VITE_SARITA_PHONE")
+    return bool(PHONE.fullmatch(re.sub(r"[\s-]", "", number)))
 
 
 @router.get("/api/sarita/capabilities")
 def sarita_capabilities():
-    """Never advertise raw outbound or browser voice before safe integration."""
-    return {"inbound_webhook": inbound_ready(settings()), "outbound_call": False, "browser_voice": False}
+    """Local configuration, not a live provider probe. Outbound stays off this milestone."""
+    config = settings()
+    return {
+        "inbound_webhook": inbound_ready(config),
+        "outbound_call": False,
+        "browser_voice": voice_ready(config),
+        "phone": phone_ready(config),
+        "limits": {
+            "per_identity_per_day": limit_setting(config, "SARITA_VOICE_PER_IDENTITY_PER_DAY"),
+            "max_seconds": limit_setting(config, "SARITA_VOICE_MAX_SECONDS"),
+        },
+    }
 
 
 @router.post("/api/webhooks/sarvam/call-ended")
@@ -75,7 +71,26 @@ async def sarita_call_ended(request: Request):
         )
     except WebhookError:
         raise HTTPException(status_code=400, detail={"code": "unexpected_webhook_payload"}) from None
-    duplicate = _seen_before(result.dedup_key)
-    # There is no authenticated learner correlation for a plain inbound call.
-    # Drop the transient projection; do not attach a result to any account.
-    return {"accepted": True, "duplicate": duplicate, "linked": False}
+
+    store = sarita_store.get_store()
+    # Durable dedup before any side effect: a retried delivery does nothing.
+    if not store.claim_webhook(result.dedup_key):
+        return {"accepted": True, "duplicate": True, "linked": False}
+
+    linked = False
+    secret = guest_secret(config)
+    # Phone calls are never linked. Browser calls link only through the hashed
+    # reference recorded at issuance, and only via an enabled payload field
+    # (sarita_calls.ENABLED_WEB_REFERENCE_FIELDS, empty until confirmed).
+    if not result.is_phone and result.web_reference and secret:
+        learner = store.linked_learner_for_reference(reference_hash(secret, result.web_reference))
+        if learner is not None and result.call_summary:
+            recommendation = result.recommendation
+            store.save_conversation_summary(
+                learner, result.call_summary, list(recommendation.get("topics_discussed", [])),
+                recommendation.get("recommended_lesson"),
+            )
+            linked = True
+    # TODO(Agent 4): emit the aggregate `lesson_recommended` analytics event
+    # from result.recommendation once the analytics store is merged.
+    return {"accepted": True, "duplicate": False, "linked": linked}

@@ -10,6 +10,9 @@ from .auth import router as auth_router
 from .progress import router as progress_router
 from .market_api import router as market_router
 from .sarita_routes import router as sarita_router
+from .sarita_voice import router as sarita_voice_router
+from .guest import router as guest_router
+from .recommend import router as recommend_router
 from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcribe_audio, translate_texts
 from .sarvam_provider import ProviderError, generate_reply
 from .sarvam_speech import VOICES, speak
@@ -17,6 +20,9 @@ from .sarvam_speech import VOICES, speak
 app = FastAPI(title="ChartSense")
 app.include_router(market_router)
 app.include_router(sarita_router)
+app.include_router(sarita_voice_router)
+app.include_router(guest_router)
+app.include_router(recommend_router)
 app.include_router(auth_router)
 app.include_router(progress_router)
 

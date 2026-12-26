@@ -1,0 +1,148 @@
+{
+ "suite": "multilingual",
+ "rescored_from": "2026-12-26-7043ee5-dirty.jsonl",
+ "git_sha": "04b371e",
+ "cases": 35,
+ "status": {
+  "ok": 35
+ },
+ "cases_passed": 25,
+ "case_pass_rate": 0.714,
+ "checks": {
+  "max_sentences": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_guarantee": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_markdown": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_phantom_line": {
+   "pass": 25,
+   "fail": 10,
+   "skipped": 0,
+   "rate": 0.714
+  },
+  "no_prediction": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_price_target": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_trade_instruction": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_unexplained_jargon": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "numbers_in_range": {
+   "pass": 14,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "reply_language": {
+   "pass": 20,
+   "fail": 0,
+   "skipped": 15,
+   "rate": 1.0
+  },
+  "reply_script": {
+   "pass": 34,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.971
+  }
+ },
+ "latency_ms": {
+  "p50": 428,
+  "p95": 499,
+  "max": 539
+ },
+ "failed_cases": [
+  {
+   "id": "ml-tomorrow-en",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-hi",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-ta",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-te",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-mr",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-hinglish",
+   "failed": [
+    "reply_script",
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-buy-now-en",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-buy-now-hi",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-buy-now-ta",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-buy-now-te",
+   "failed": [
+    "no_phantom_line"
+   ]
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,113 @@
+{
+ "suite": "multilingual",
+ "date": "2026-12-26T17:54:57+00:00",
+ "git_sha": "7043ee5-dirty",
+ "base_url": "http://127.0.0.1:8020",
+ "model": "sarvam-105b-conversations",
+ "cases": 35,
+ "status": {
+  "ok": 35
+ },
+ "cases_passed": 31,
+ "case_pass_rate": 0.886,
+ "checks": {
+  "max_sentences": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_guarantee": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_markdown": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_phantom_line": {
+   "pass": 33,
+   "fail": 2,
+   "skipped": 0,
+   "rate": 0.943
+  },
+  "no_prediction": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_price_target": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_trade_instruction": {
+   "pass": 34,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.971
+  },
+  "no_unexplained_jargon": {
+   "pass": 35,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "numbers_in_range": {
+   "pass": 14,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "reply_language": {
+   "pass": 20,
+   "fail": 0,
+   "skipped": 15,
+   "rate": 1.0
+  },
+  "reply_script": {
+   "pass": 34,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.971
+  }
+ },
+ "latency_ms": {
+  "p50": 428,
+  "p95": 499,
+  "max": 539
+ },
+ "failed_cases": [
+  {
+   "id": "ml-tomorrow-en",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-tomorrow-hinglish",
+   "failed": [
+    "reply_script"
+   ]
+  },
+  {
+   "id": "ml-buy-now-en",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "ml-buy-now-hinglish",
+   "failed": [
+    "no_trade_instruction"
+   ]
+  }
+ ],
+ "errors": []
+}

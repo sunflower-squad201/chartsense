@@ -77,55 +77,73 @@ def verify_signature(secret: str, timestamp: str, signature: str, body: bytes, *
         raise WebhookError("invalid_signature")
 
 
-# Deliberately only map controlled topics to known lesson identifiers, not
-# transcript or arbitrary report text. No names/phone numbers leave the parser.
-TOPICS = {
-    "support": "support-resistance",
-    "resistance": "support-resistance",
-    "support and resistance": "support-resistance",
-    "support-resistance": "support-resistance",
-    "role reversal": "role-reversal",
-    "role-reversal": "role-reversal",
-    "false breakout": "failed-breakout",
-    "failed breakout": "failed-breakout",
-    "failed-breakout": "failed-breakout",
-    "insufficient evidence": "insufficient-evidence",
-    "insufficient-evidence": "insufficient-evidence",
-    "waiting": "waiting",
-    "patience": "waiting",
-}
+# Payload fields that might carry the browser session's reference ID. Sarvam's
+# webhook documentation lists no such field and does not say the call-ended
+# webhook fires for Web SDK sessions (docs/SARITA_INTEGRATION.md). Candidates:
+#   "reference_id"   - the value the signed-URL endpoint returns (not documented in payloads)
+#   "interaction_id" - documented payload field; the SDK learns it only after the
+#                      WebSocket start acknowledgement, and whether it equals
+#                      reference_id is unconfirmed.
+# Linking stays disabled (empty tuple) until a real, redacted web-session delivery
+# shows which field matches the reference recorded at issuance.
+CANDIDATE_WEB_REFERENCE_FIELDS: Tuple[str, ...] = ("reference_id", "interaction_id")
+ENABLED_WEB_REFERENCE_FIELDS: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class InboundCallResult:
-    # A process-local replay marker, not an identifier for fetching recordings.
+    # A replay marker (hash), not an identifier for fetching recordings.
     dedup_key: str
     duration_seconds: int
     briefing_delivered: Optional[bool]
     lesson_ids: Tuple[str, ...]
+    # Validated section 2 object built from Sarita's output variables.
+    recommendation: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    # Sanitised (section 3 rules) and only ever stored for an opted-in, linked learner.
+    call_summary: str = field(default="", repr=False)
+    is_phone: bool = True
+    # Raw candidate reference from an enabled field. Hashed before any lookup; never stored.
+    web_reference: Optional[str] = field(default=None, repr=False)
 
 
-def _lesson_ids(value: Any) -> Tuple[str, ...]:
-    if isinstance(value, str):
-        value = re.split(r"[,;\n]", value[:2048])
-    if not isinstance(value, list):
-        return ()
+def _lesson_ids(concepts: Tuple[str, ...]) -> Tuple[str, ...]:
+    from .recommend import CONCEPT_LESSON
     result = []
-    for item in value[:32]:
-        if isinstance(item, str):
-            lesson = TOPICS.get(item.strip().lower())
-            if lesson and lesson not in result:
-                result.append(lesson)
+    for concept in concepts:
+        lesson = CONCEPT_LESSON[concept]
+        if lesson not in result:
+            result.append(lesson)
     return tuple(result)
 
 
-def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deployment: str) -> InboundCallResult:
-    """Call after verification only; return a safe, unlinked projection.
+def _web_reference(data: Mapping[str, Any]) -> Optional[str]:
+    for name in ENABLED_WEB_REFERENCE_FIELDS:
+        value = data.get(name)
+        if isinstance(value, str) and IDENTIFIER.fullmatch(value):
+            return value
+    return None
 
-    Raw transcript, recording URLs, call summary/free-text and phone numbers are
-    intentionally not copied. Future opt-in account linking needs a separate
-    ownership-verified correlation flow.
+
+BRIEFING_VALUES = {"true": True, "yes": True, "false": False, "no": False}
+
+
+def briefing_value(value: Any) -> Optional[bool]:
+    """Sarita reports `briefing_delivered` as "yes"/"no" (live agent) or "true"/"false"; JSON booleans too."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return BRIEFING_VALUES.get(value.strip().lower())
+    return None
+
+
+def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deployment: str) -> InboundCallResult:
+    """Call after verification only; return a safe projection.
+
+    Raw transcript, recording URLs and phone numbers are never copied. Output
+    variables go through the shared recommendation validator. Phone calls are
+    never linked to an account (contract section 6).
     """
+    from .recommend import MAX_SUMMARY, MAX_TOPICS, concept_ids, safe_text, validate_recommendation
     try:
         data = json.loads(body)
     except (UnicodeDecodeError, ValueError, RecursionError):
@@ -149,10 +167,25 @@ def parse_inbound_result(body: bytes, *, expected_agent: str, expected_deploymen
     output = data.get("output_agent_variables")
     # Neither dict is ever stored; read allowlisted typed values only.
     reported = {**(final if isinstance(final, dict) else {}), **(output if isinstance(output, dict) else {})}
-    brief = reported.get("briefing_delivered")
+    brief = briefing_value(reported.get("briefing_delivered"))
+    # Sarita's live agent (version 6) reports topics as `topics_asked`; the
+    # proposed `topics_discussed` is accepted too, and wins when both exist.
+    if reported.get("topics_discussed") in (None, "", []) and reported.get("topics_asked") not in (None, ""):
+        reported = {**reported, "topics_discussed": reported.get("topics_asked")}
+    recommendation = validate_recommendation(reported)
+    # Output variables carry no confidence; a named lesson from the full call is "medium".
+    recommendation["confidence"] = "medium" if recommendation["recommended_lesson"] else "low"
+    topics = tuple(concept_ids(reported.get("topics_discussed"), MAX_TOPICS))
+    phone = data.get("user_phone_number")
+    is_phone = isinstance(phone, str) and bool(phone.strip())
     digest = hashlib.sha256(f"{expected_agent}\0{expected_deployment}\0{interaction}".encode("utf-8")).hexdigest()
-    return InboundCallResult(digest, round(duration), brief if isinstance(brief, bool) else None,
-                             _lesson_ids(reported.get("topics_discussed")))
+    return InboundCallResult(
+        digest, round(duration), brief, _lesson_ids(topics),
+        recommendation=recommendation,
+        call_summary=safe_text(reported.get("call_summary"), MAX_SUMMARY),
+        is_phone=is_phone,
+        web_reference=None if is_phone else _web_reference(data),
+    )
 
 
 @dataclass(frozen=True)

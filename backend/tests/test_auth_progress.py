@@ -94,7 +94,11 @@ class AuthAndProgressTests(TestCase):
         self.assertEqual(identity.json(), {"id": str(USER_A)})
         data = self.client.get("/api/me/data", headers=self.headers())
         self.assertEqual(data.status_code, 200)
-        self.assertEqual(data.json(), {"settings": {"language": "en-IN", "look": "gallery", "voice_enabled": True, "cloud_history_opt_in": False}, "lesson_progress": [], "practice_attempts": []})
+        body = data.json()
+        mastery = body.pop("mastery")
+        self.assertEqual(body, {"settings": {"language": "en-IN", "look": "gallery", "voice_enabled": True, "cloud_history_opt_in": False}, "lesson_progress": [], "practice_attempts": [], "recent_recommendations": []})
+        self.assertEqual([m["concept_id"] for m in mastery], ["candle_reading", "support", "resistance", "role_reversal", "failed_breakout", "insufficient_evidence", "waiting"])
+        self.assertTrue(all(m["status"] == "not_started" and m["is_estimate"] for m in mastery))
         with Session(self.engine) as db:
             self.assertIsNone(db.get(LearnerProfile, USER_A))
 

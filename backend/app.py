@@ -1,24 +1,48 @@
 """Local ChartSense application API."""
 
+import logging
 from typing import Annotated, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .analytics_store import router as analytics_router
 from .auth import router as auth_router
 from .progress import router as progress_router
 from .market_api import router as market_router
 from .sarita_routes import router as sarita_router
+from .sarita_voice import router as sarita_voice_router
+from .guest import router as guest_router
+from .recommend import router as recommend_router
 from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcribe_audio, translate_texts
 from .sarvam_provider import ProviderError, generate_reply
 from .sarvam_speech import VOICES, speak
 
+logger = logging.getLogger("chartsense")
 app = FastAPI(title="ChartSense")
+
+
+@app.exception_handler(SQLAlchemyError)
+async def storage_unavailable(request: Request, exc: SQLAlchemyError):
+    """A database failure (unreachable, or a migration not applied) is a 503, never a bare 500.
+
+    Callers fall back (the frontend offers text learning; Sarvam retries a webhook).
+    Driver messages can contain a DSN or parameters, so only the error type is logged.
+    """
+    logger.warning("storage unavailable on %s: %s", request.url.path, type(exc).__name__)
+    return JSONResponse({"detail": {"code": "storage_unavailable"}}, status_code=503, headers={"Cache-Control": "no-store"})
+
 app.include_router(market_router)
 app.include_router(sarita_router)
+app.include_router(sarita_voice_router)
+app.include_router(guest_router)
+app.include_router(recommend_router)
 app.include_router(auth_router)
 app.include_router(progress_router)
+app.include_router(analytics_router)
 
 PROVIDER_HTTP_STATUS = {
     "not_configured": 503,

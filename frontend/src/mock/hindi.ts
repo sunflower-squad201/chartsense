@@ -93,9 +93,9 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^Price ended this day (above|below) your line\.$/, (_, s) => `इस दिन कीमत आपकी रेखा से ${side(s)} बंद हुई।`],
   [/^Price went (above|below) your line, but came back (above|below) it by the end of the day\.$/, (_, a, b) => `कीमत आपकी रेखा से ${side(a)} गई, पर दिन ख़त्म होते-होते ${side(b)} लौट आई।`],
   [/^It ended ([\d.]+) (above|below) it\.$/, (_, n, s) => `यह रेखा से ${n} ${side(s)} ख़त्म हुई।`],
-  [/^(It did what you predicted: |It did the opposite of what you predicted: |This time )price (touched your line and bounced up|touched your line and turned back down|fell through your line|broke through your line), ending ([\d.]+) (above|below) it\.$/, (_, who, what, n, s) => {
+  [/^(It did what you predicted: |It did the opposite of what you predicted: |This time )price (touched your line and bounced up|touched your line and went back down|fell through your line|broke through your line), ending ([\d.]+) (above|below) it\.$/, (_, who, what, n, s) => {
     const lead = who.startsWith('It did what') ? 'आपका अनुमान सही निकला: ' : who.startsWith('It did the') ? 'आपके अनुमान से उल्टा हुआ: ' : 'इस बार ';
-    const did = { 'touched your line and bounced up': 'कीमत रेखा छूकर ऊपर उछली', 'touched your line and turned back down': 'कीमत रेखा छूकर नीचे मुड़ी', 'fell through your line': 'कीमत रेखा तोड़कर नीचे गई', 'broke through your line': 'कीमत रेखा पार करके ऊपर गई' }[what];
+    const did = { 'touched your line and bounced up': 'कीमत रेखा छूकर ऊपर उछली', 'touched your line and went back down': 'कीमत रेखा छूकर नीचे मुड़ी', 'fell through your line': 'कीमत रेखा तोड़कर नीचे गई', 'broke through your line': 'कीमत रेखा पार करके ऊपर गई' }[what];
     return `${lead}${did}, और उससे ${n} ${side(s)} ख़त्म हुई।`;
   }],
 ];
@@ -105,8 +105,16 @@ const one = (s: string): string | undefined => {
   for (const [re, make] of patterns) { const m = s.match(re); if (m) return make(...(m as unknown as string[])); }
   return undefined;
 };
-export const toHindi = (text: string): string =>
-  one(text) ?? text.split(/(?<=[.?!…"])\s+(?=[A-Z"])/).map((s) => one(s) ?? s).join(' ');
+/**
+ * Hand-checked Hindi for a whole line, or the line unchanged. All or nothing: a line where only some
+ * sentences are known used to come back half Hindi, half English, and was then never sent to Sarvam.
+ */
+export const toHindi = (text: string): string => {
+  const whole = one(text);
+  if (whole !== undefined) return whole;
+  const parts = text.split(/(?<=[.?!…"])\s+(?=[A-Z"])/).map((s) => one(s));
+  return parts.length > 1 && parts.every((x) => x !== undefined) ? parts.join(' ') : text;
+};
 
 /** Rough stand-in for language detection: Devanagari, or common Hindi words typed in English letters. */
 export const looksHindi = (text: string) =>

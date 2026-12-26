@@ -86,25 +86,25 @@ function invisibleCeiling(): LessonScript {
   const top = (n: number) => ({ day: peaks[n].day, price: ceilingHistory[peaks[n].day].high });
   return {
     missionId: 'support-resistance',
-    about: 'The invisible ceiling (resistance): price keeps stopping at the same height and turning down',
+    about: 'The invisible ceiling (resistance): price keeps stopping at the same height and going back down',
     history: ceilingHistory, endings: ceilingEndings, viewFrom: CEILING_FROM, priceRange: { min: 96, max: 118 },
     lessonFrom: day(4),
     lesson: [
-      { name: 'A price', shown: day(14), marks: peaks, pointAt: top(0), text: 'This is a price. Each bar is one day. Watch it climb to here, then turn down.' },
-      { name: 'Again', shown: day(28), marks: peaks, pointAt: top(1), text: 'It falls, then climbs back to almost the same height, and turns down again.' },
+      { name: 'A price', shown: day(14), marks: peaks, pointAt: top(0), text: 'This is a price. Each bar is one day. Watch the price climb to here, then fall.' },
+      { name: 'Again', shown: day(28), marks: peaks, pointAt: top(1), text: 'It falls, then climbs back to almost the same height, and falls again.' },
       {
         name: 'Guess', shown: day(39), marks: peaks, text: 'Now it is climbing towards that height a third time. What happens when it gets there?',
-        ask: [{ id: 'through', label: 'It keeps going up' }, { id: 'down', label: 'It turns down' }],
+        ask: [{ id: 'through', label: 'It keeps going up' }, { id: 'down', label: 'It goes back down' }],
       },
       {
         name: 'The ceiling', shown: day(45), marks: peaks, focus: { ...alongTops, label: 'Price keeps stopping here', by: 'instructor' }, pointAt: top(2),
-        afterGuess: { through: 'It turned down this time.', down: 'Yes, it turned down.' },
+        afterGuess: { through: 'It went back down this time.', down: 'Yes, it went back down.' },
         text: 'Price stopped at the same height three times. Traders call this resistance: an invisible ceiling.',
       },
       { name: 'Back up', shown: ceilingHistory.length, marks: peaks, text: 'One stop could be luck. Three stops make a height worth watching, but not a promise. Price is climbing to it again. You take over from here.' },
     ],
     guidedOpening: { text: 'Mark the ceiling. Click along the tops of 1, 2 and 3 to draw a line.', marks: peaks, focus: { ...alongTops, label: 'Click here' } },
-    opening: { text: 'Find the height where price keeps stopping and turning down. Click there to draw a line.' },
+    opening: { text: 'Find the height where price keeps stopping and going back down. Click there to draw a line.' },
     level: 110, where: 'to the tops of 1, 2 and 3.', marks: peaks,
     hints: {
       mark: [{ text: 'Click anywhere along the tops of 1, 2 and 3.', marks: peaks, focus: { ...alongTops, label: 'Click here' } }],
@@ -125,7 +125,7 @@ function falseBreakout(): LessonScript {
     history: breakoutHistory, endings: breakoutEndings, firstEnding: 'gaveWay', viewFrom: BREAKOUT_FROM, priceRange: { min: 69, max: 90 },
     lessonFrom: day(4),
     lesson: [
-      { name: 'Two stops', shown: day(31), marks, text: 'Price climbed to this height twice, at 1 and 2. Both times it turned back down.' },
+      { name: 'Two stops', shown: day(31), marks, text: 'Price climbed to this height twice, at 1 and 2. Both times it went back down.' },
       {
         name: 'It breaks', shown: day(45), marks, pointAt: { day: day(43), price: 82 }, text: 'Now, at 3, it has pushed above that height. What happens next?',
         ask: [{ id: 'stays', label: 'It stays above' }, { id: 'back', label: 'It falls back' }],
@@ -202,13 +202,13 @@ function worthWaiting(): LessonScript {
     history: waitingHistory, endings: waitingEndings, firstEnding: 'gaveWay', viewFrom: WAITING_FROM, priceRange: { min: 76, max: 98 },
     lessonFrom: day(4),
     lesson: [
-      { name: 'Two stops', shown: day(33), marks: stops, text: 'Price stopped at this height twice, at 1 and 2, and turned down.' },
+      { name: 'Two stops', shown: day(33), marks: stops, text: 'Price stopped at this height twice, at 1 and 2, and went back down.' },
       {
         name: 'The itch', shown: waitingHistory.length, marks: stops, text: 'Now it is climbing back towards it. What would you feel like doing?',
         ask: [{ id: 'jump', label: 'Jump in before it goes' }, { id: 'wait', label: 'Wait for something first' }],
       },
       { name: 'Wait for what?', shown: waitingHistory.length, marks: stops, focus: { ...along, label: 'The height to watch', by: 'instructor' }, afterGuess: { jump: 'That pull is normal.', wait: 'Good. But wait for what?' }, text: 'Waiting only helps if you name one thing you want to see. For example: a day that ends above this height.' },
-      { name: 'Your turn', shown: waitingHistory.length, marks: stops, text: 'Going above during the day is not enough. Where the day ends is what counts. You take over from here.' },
+      { name: 'Your turn', shown: waitingHistory.length, marks: stops, text: 'Going above it for a few hours is not enough. Where the day ends is what counts. You take over from here.' },
     ],
     guidedOpening: { text: 'Mark the height to watch. Click along the tops of 1 and 2 to draw a line.', marks: stops, focus: { ...along, label: 'Click here' } },
     opening: { text: 'Find the height where price stopped twice. Click there to draw a line.' },
@@ -218,7 +218,7 @@ function worthWaiting(): LessonScript {
       decide: [{ text: 'Pick something you will be able to see on the chart, so you know when it has happened.', marks: stops }],
     },
     accepted: 'Good, that is your line. What will you wait to see?',
-    answers: { breaks: 'A day that ends above it', holds: 'A day that turns back down from it', unsure: 'Nothing. I would act now' },
+    answers: { breaks: 'A day that ends above it', holds: 'A day that goes back down from it', unsure: 'Nothing. I would act now' },
     poked: 'Price went above your line, but ended the day back below it. Are you still waiting for the same thing?',
     happened(future, price, stance) {
       const signal = future.findIndex((c) => c.close > price), last = future[future.length - 1].close;
@@ -227,7 +227,7 @@ function worthWaiting(): LessonScript {
       const first = pokes ? ` Before that, price went above it ${pokes} ${pokes === 1 ? 'time' : 'times'} during the day and fell back.` : '';
       if (stance === 'unsure') return `You did not wait. ${end}`;
       if (stance === 'breaks') return signal < 0 ? `What you waited for never came: no day ended above your line. ${end}` : `What you waited for came on day ${signal + 1}: it ended above your line.${first} ${end}`;
-      return signal < 0 ? `It turned back down from your line, as you were waiting to see. ${end}` : `It did not turn back for good. On day ${signal + 1} it ended above your line. ${end}`;
+      return signal < 0 ? `It went back down from your line, as you were waiting to see. ${end}` : `It did not turn back for good. On day ${signal + 1} it ended above your line. ${end}`;
     },
     takeaway: [
       'Naming it first kept you from guessing on the days that only looked right. See how the same wait could have ended.',

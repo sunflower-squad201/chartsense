@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-export interface MenuItem { id: string; label: string; short?: string; group?: string; checked?: boolean; disabled?: boolean; onPick(): void }
+export interface MenuItem { id: string; label: string; short?: string; group?: string; checked?: boolean; /** A checkbox, not one of a set of choices. */ toggle?: boolean; disabled?: boolean; onPick(): void }
 
 /** A button that opens a short list. Used for the timeframe and for drawing. */
 export function Menu({ label, button, items, active, tall }: { tall?: boolean; label: string; button: ReactNode; items: MenuItem[]; active?: boolean }) {
@@ -38,7 +38,7 @@ export function Menu({ label, button, items, active, tall }: { tall?: boolean; l
           {items.map((x, i) => (
             <div key={x.id} role="none">
               {x.group && x.group !== items[i - 1]?.group && <p className="menu-group" role="presentation">{x.group}</p>}
-              <button role={x.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={x.checked} disabled={x.disabled} tabIndex={-1}
+              <button role={x.checked === undefined ? 'menuitem' : x.toggle ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={x.checked} disabled={x.disabled} tabIndex={-1}
                 onClick={() => { x.onPick(); setOpen(false); trigger.current?.focus(); }}>
                 <span>{x.label}</span>{x.short && <span className="short">{x.short}</span>}
               </button>

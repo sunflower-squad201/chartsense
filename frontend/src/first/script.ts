@@ -10,7 +10,7 @@ export const lines = {
   down: ['phir neeche… aur shaam ko ₹104.', 'then down… and ₹104 by evening.', 'फिर नीचे… और शाम को एक सौ चार रुपये।'],
   fold: ['Ab is poore din ko ek shape mein band kar dete hain.', 'Now let’s fold that whole day into one shape.', 'अब इस पूरे दिन को एक शेप में बंद कर देते हैं।'],
   candle: ['Bas. Isko candle kehte hain. Yeh ek din ki kahani hai.', 'That’s it. This is called a candle. It tells the story of one day.', 'बस। इसको कैंडल कहते हैं। यह एक दिन की कहानी है।'],
-  open: ['Is din ko kheench ke kholo.', 'Pull this day open.', 'इस दिन को खींच के खोलो।'],
+  open: ['Is din ko kheench ke kholo.', 'Drag the edges apart to look inside this day.', 'इस दिन को खींच के खोलो।'],
   halves: ['Din wahi hai. Bas paas se dekh rahe hain: do hisse, chaar-chaar ghante ke. Aur kheencho.', 'It’s the same day, just closer: two parts, four hours each. Keep pulling.', 'दिन वही है। बस पास से देख रहे हैं: दो हिस्से, चार-चार घंटे के। और खींचो।'],
   quarters: ['Ab chaar hisse, do-do ghante ke. Khaali candle matlab daam badha, bhari hui matlab gira.', 'Now four parts, two hours each. A hollow candle means price rose, a filled one means it fell.', 'अब चार हिस्से, दो-दो घंटे के। खाली कैंडल मतलब दाम बढ़ा, भरी हुई मतलब गिरा।'],
   join: ['Ab wapas jod do.', 'Now push it back together.', 'अब वापस जोड़ दो।'],

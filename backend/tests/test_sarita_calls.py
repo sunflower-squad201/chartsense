@@ -13,7 +13,8 @@ from backend.sarita_calls import (
     MAX_WEBHOOK_BYTES, CallProviderError, OutboundConfig,
     WebhookError, initiate_verified_outbound, parse_inbound_result, verify_signature,
 )
-from backend.sarita_routes import router, _seen
+from backend import sarita_store
+from backend.sarita_routes import router
 
 SECRET = "whsec_test-only"
 DEPLOYMENT = "test-deployment"
@@ -47,7 +48,9 @@ class SaritaSignedDeliveryTests(TestCase):
         app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
-        _seen.clear()
+        self.store = sarita_store.InMemorySaritaStore()
+        sarita_store.set_store(self.store)
+        self.addCleanup(sarita_store.set_store, None)
 
     def test_signature_binds_raw_body_and_time(self):
         raw = payload()
@@ -75,9 +78,10 @@ class SaritaSignedDeliveryTests(TestCase):
             second = self.client.post("/api/webhooks/sarvam/call-ended", headers=signature(raw), content=raw)
         self.assertEqual(first.json(), {"accepted": True, "duplicate": False, "linked": False})
         self.assertEqual(second.json(), {"accepted": True, "duplicate": True, "linked": False})
-        self.assertEqual(len(_seen), 1)
-        self.assertNotIn("test-fixture", str(_seen))
-        self.assertNotIn("private", str(_seen))
+        self.assertEqual(len(self.store.webhooks), 1)
+        self.assertNotIn("test-fixture", str(self.store.webhooks))
+        self.assertNotIn("private", str(self.store.webhooks))
+        self.assertEqual(self.store.summaries, [])
 
     def test_forgeries_wrong_deployment_and_oversize_are_rejected(self):
         raw = payload()
@@ -89,16 +93,17 @@ class SaritaSignedDeliveryTests(TestCase):
             self.assertEqual(self.client.post("/api/webhooks/sarvam/call-ended", content=b"x"*(MAX_WEBHOOK_BYTES+1)).status_code, 413)
             invalid = payload(duration="42")
             self.assertEqual(self.client.post("/api/webhooks/sarvam/call-ended", headers=signature(invalid), content=invalid).status_code, 400)
-        self.assertFalse(_seen)
+        self.assertFalse(self.store.webhooks)
 
     def test_missing_config_closes_webhook_and_capabilities(self):
         with patch("backend.sarita_routes.settings", return_value={}):
             self.assertEqual(self.client.get("/api/sarita/capabilities").json(),
-                             {"inbound_webhook": False, "outbound_call": False, "browser_voice": False})
+                             {"inbound_webhook": False, "outbound_call": False, "browser_voice": False,
+                              "phone": False, "limits": {"per_identity_per_day": 3, "max_seconds": 480}})
             self.assertEqual(self.client.post("/api/webhooks/sarvam/call-ended", content=payload()).status_code, 503)
         with patch("backend.sarita_routes.settings", return_value=CONF):
-            self.assertEqual(self.client.get("/api/sarita/capabilities").json(),
-                             {"inbound_webhook": True, "outbound_call": False, "browser_voice": False})
+            caps = self.client.get("/api/sarita/capabilities").json()
+            self.assertEqual((caps["inbound_webhook"], caps["outbound_call"], caps["browser_voice"]), (True, False, False))
 
 
 class SaritaOutboundAdapterTests(TestCase):

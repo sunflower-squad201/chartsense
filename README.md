@@ -1,70 +1,159 @@
 # ChartSense
 
-ChartSense is a scenario-based market education simulator. A beginner picks a question, watches a guided lesson replayed on a chart, marks a level, makes a call, and watches the hidden days play out. The local app includes:
+**Live:** https://learnchartsense.vercel.app · **Welcome page:** https://learnchartsense.vercel.app/welcome
 
-- Six playable lessons: your first chart, the invisible ceiling, changing sides, the false breakout, too messy to call, and worth waiting for. Their guided steps are scripted.
-- Optional real Bitcoin, gold and euro history in the workspace. See [market data](docs/MARKET_DATA.md).
-- A home screen that works as a chat: ask Sarita anything about charts, get an answer and a lesson to try, and come back to saved chats from the sidebar.
-- A Sarvam instructor that answers questions in the home chat and inside lessons, in the learner's language, using only the days on screen.
-- Voice input in all 23 languages through Sarvam Saaras.
-- An interface in all 23 languages Sarvam supports. The language switches automatically to the one the learner types in, or can be picked from the menu.
-- A TradingView-style market workspace: 15m to 1D timeframes over 60 days of synthetic data, horizontal line, trend line and zone tools, full screen, and **Ask Sarita** about the chart and your drawings.
+ChartSense teaches complete beginners in India to read a price chart, in their own language. Sarita, an AI guide built on Sarvam, shows a move on the chart. The learner marks a level, makes a call, and then sees the hidden days play out. All prices are made up, so a wrong guess costs nothing.
+
+## What is in it
+
+- **Welcome page.** It opens first in each new browser session, and at `/welcome`. From there a visitor can start a lesson, ask Sarita, or open the charts.
+- **Six playable lessons:**
+  - Your first chart
+  - The invisible ceiling (resistance)
+  - Changing sides
+  - The false breakout
+  - Too messy to call
+  - Worth waiting for
+
+  Each one is scripted. Sarita narrates it aloud with Sarvam's Bulbul voice.
+- **A home screen that works as a chat.** Ask Sarita anything about charts, in any Indian language, and get an answer plus a lesson to try. Saved chats stay in the sidebar.
+- **Sarita, on the phone.** **Call Sarita** shows the number with a QR code on computers. On phones it opens the dialler with the number filled in. She speaks 11 languages and switches between them automatically.
+- **23 interface languages.** In any language other than English, the original English appears in small text under each translated caption. A learner or helper can check it, and turn it off in the language menu.
+- **Market workspace.**
+  - 15m to 1D timeframes on a made-up market.
+  - Horizontal line, trend line and zone tools.
+  - Full screen.
+  - **Ask Sarita** about the chart and your drawings.
+  - Real Bitcoin, gold and EUR/USD history can be switched on locally (see [market data](docs/MARKET_DATA.md)).
+- **Progress.**
+  - Guests: progress is kept in the browser.
+  - Signed-in learners (Supabase Auth with Google): attempts, lesson progress and concept mastery are saved to Supabase Postgres.
 
 ## Sarvam products in use
 
-| Product | Where | Status |
+| Product | Where | Notes |
 | --- | --- | --- |
-| `sarvam-105b-conversations` chat | `POST /instructor`: the home chat and the lesson's **Ask** field | Live |
-| Mayura (`mayura:v1`, classic colloquial) | `POST /api/translate` for English plus 10 Indic languages | Live, cached in `backend/.cache/` |
-| Sarvam Translate (`sarvam-translate:v1`) | `POST /api/translate` for the other 12 languages, and as Mayura's fallback | Live, cached |
-| Text language identification | `POST /api/detect-language`, switches the interface to the learner's language | Live |
-| Saaras speech-to-text (`saaras:v4`) | `POST /api/transcribe`: the microphone records in the browser and Saaras writes it down, detecting the language | Live |
-| Bulbul (`bulbul:v3`) | `POST /api/speak`: reads lesson lines aloud in 11 languages | Live, with the browser's voice as fallback |
-| Voice agent (Sarita) | Call Sarita: dials her number, or shows a code to scan | Live on Sarvam's platform |
+| `sarvam-105b-conversations` chat | `POST /instructor`, the home chat and the lesson's **Ask** field | Answers only from the days on screen |
+| Same chat model, as a translator | `POST /api/translate`, for the 10 Indic languages Mayura covers | Uses lesson context and a glossary: *support*, *resistance*, *candle* and *bar* stay in English |
+| Mayura (`mayura:v1`) and Sarvam Translate (`sarvam-translate:v1`) | `POST /api/translate`: fallback, and the other 12 languages | Results are cached |
+| Text language identification | `POST /api/detect-language` | Switches the interface to the language the learner types in |
+| Saaras speech-to-text (`saaras:v4`) | `POST /api/transcribe` | Microphone input in 23 languages |
+| Bulbul (`bulbul:v3`) | `POST /api/speak` | Lesson narration. Speaker set by `SARITA_VOICE` (default `ritu`). The browser's own voice is used only if this fails |
+| Voice agent (Sarita) | Call Sarita (phone), and the call-ended webhook at `POST /api/webhooks/sarvam/call-ended` | Browser voice is built (`/api/sarita/voice/…`) but stays hidden until the Voice Agents settings are configured |
 
-The Sarvam key lives in the root `.env` (`SARVAM_API_KEY`, see `.env.example`) and never reaches the browser.
+Every key stays on the server. Nothing prefixed `VITE_` is secret, and the browser never sees a Sarvam key.
 
-- [`frontend/`](frontend/README.md) holds the imported React prototype and market workspace.
-- `backend/` holds FastAPI routes, candle validation, the synthetic fixture, and provider experiments.
-- [`docs/`](docs/) holds setup notes and the learning journal.
+## How it fits together
 
-See [Milestone 01 setup](docs/milestone-01.md) for independent verification and [the learning journal](docs/learning-journal.md) for decisions and observed results.
-
-## Optional learner accounts and voice integration
-
-See [database setup](docs/DATABASE.md), [authentication and progress](docs/AUTH_PROGRESS.md), [Sarita voice integration](docs/SARITA_INTEGRATION.md), and [single-origin deployment](docs/DEPLOYMENT.md). Guest learning does not require a database or authentication. Account sync requires a migrated Supabase project and native Supabase Auth configuration; live Sarita calls require the existing deployed agent.
-
-## Run the complete app locally
-
-From the repository root, use `bash scripts/run-local.sh` to build the current frontend and serve it together with FastAPI at http://127.0.0.1:5173. Keep that Terminal open. This avoids stale development servers and cross-origin configuration.
-
-## Launch the chart workspace
-
-From the repository root, start FastAPI after installing the Python dependencies in the [setup guide](docs/milestone-01.md). Keep it running.
-
-```sh
-.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+Browser (React + Vite + Lightweight Charts)
+   │  same origin
+   ▼
+FastAPI (backend/) ──► Sarvam APIs (chat, translate, Saaras, Bulbul, voice agent)
+   │
+   └──► Supabase Postgres, schema `chartsense` (Alembic migrations 0001–0002)
+        Supabase Auth (Google) for accounts
 ```
 
-In another terminal, install the locked frontend dependencies and start Vite.
+- [`frontend/`](frontend/README.md): React app. Lessons are in `src/mock/`, the first lesson in `src/first/`, Sarita in `src/sarita/` and `src/call/`.
+- `backend/`: FastAPI routes, Sarvam adapters, learner state, analytics and the market API.
+- `api/index.py` and `vercel.json`: Vercel deployment (see below).
+- `evals/`: evaluation suites for the instructor, multilingual answers, recommendations, Sarita, and translation before/after (`evals/results/translation/`).
+- `e2e/`: Playwright end-to-end tests.
+- [`docs/`](docs/):
+  - [configuration checklist](docs/CONFIGURATION_CHECKLIST.md)
+  - [database](docs/DATABASE.md)
+  - [auth and progress](docs/AUTH_PROGRESS.md)
+  - [Sarita integration](docs/SARITA_INTEGRATION.md)
+  - [Milestone 2 contracts](docs/M2_CONTRACTS.md)
+  - [analytics](docs/ANALYTICS.md)
+  - [evaluations](docs/EVALUATIONS.md)
+  - [release readiness](docs/RELEASE_READINESS.md)
+
+## Run it locally
+
+1. Copy `.env.example` to `.env` and `frontend/.env.example` to `frontend/.env`, then fill in the values. You need at least `SARVAM_API_KEY`. Learner accounts also need the Supabase values. Never commit either file.
+2. Install the backend and start it. Keep this terminal open.
+
+   ```sh
+   python3 -m venv .venv
+   .venv/bin/pip install -r backend/requirements.txt
+   .venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+   ```
+
+3. In another terminal, start the frontend:
+
+   ```sh
+   cd frontend
+   npm ci
+   npm run dev -- --host 127.0.0.1
+   ```
+
+4. Open the Vite address, usually http://127.0.0.1:5173. Vite forwards `/api` and `/instructor` to FastAPI on port 8000. To use another backend port, start Vite with `CHARTSENSE_MARKET_PROXY_TARGET=http://127.0.0.1:8011 npm run dev`.
+
+Restart Uvicorn after changing backend code; it does not reload by itself.
+
+**Shortcut:** `bash scripts/run-local.sh` builds the frontend and serves everything from FastAPI at http://127.0.0.1:5173.
+
+**Database:** apply the migrations once with `.venv/bin/alembic upgrade head`. See [database setup](docs/DATABASE.md).
+
+**Without a backend:** the app still runs. Lessons use scripted answers and the hand-written Hindi, and the market uses the bundled made-up candles. To always use the scripted answers, set `VITE_SARVAM_INSTRUCTOR=off` in `frontend/.env`.
+
+**Real prices (local only):** add `CHARTSENSE_REAL_DATA=kraken` to `.env`. Kraken's terms ask for permission before its data is shown in another app, so keep this off in public deployments.
+
+**Phone testing:** start Vite with `--host 0.0.0.0` and open the Network address Vite prints from a phone on the same Wi-Fi.
+
+## Deploy (Vercel)
+
+The live site is one Vercel project. `vercel.json` builds `frontend/` as static files and runs FastAPI as a single Python function (`api/index.py`). `/api/*`, `/instructor` and `/health` go to that function; every other path serves the app.
 
 ```sh
-cd frontend
-npm ci
-npm run dev -- --host 127.0.0.1
+npx vercel@latest link --project learnchartsense
+npx vercel@latest deploy --prod
 ```
 
-Open the Vite URL (usually http://127.0.0.1:5173). Type a question in any Indian language to get an answer and a suggested lesson, choose **Start here** on a lesson and use **Ask** during it, or choose **Open market workspace** for the candle chart. Vite forwards `/instructor` and `/api` to FastAPI on port 8000. To use another port, start Vite with `CHARTSENSE_MARKET_PROXY_TARGET=http://127.0.0.1:8011 npm run dev`. If the backend is down or Sarvam fails, the app falls back to scripted answers, English, and the hand-written Hindi. Set `VITE_SARVAM_INSTRUCTOR=off` in `frontend/.env` to always use them.
+- **Secrets:** set them in Vercel → Project → Settings → Environment Variables, never in git.
+  - Backend: `SARVAM_API_KEY`, `DATABASE_URL`, `CHARTSENSE_GUEST_SECRET`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the `SARITA_*` values.
+  - Frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_GOOGLE_ENABLED` and `VITE_SARITA_PHONE`.
+- **Uploads:** `.vercelignore` keeps every `.env` file out of the upload.
+- **Database:** use Supabase's **transaction pooler** (port 6543) for `DATABASE_URL`. The backend then turns off prepared statements and keeps no connection pool on Vercel.
+- **Dependencies:** root `requirements.txt` is a copy of `backend/requirements.txt`, because Vercel cannot follow `-r`. Keep the two in step.
+- **Translation cache:** it lives in `/tmp` on Vercel, so it resets when an instance restarts.
+- **Google sign-in** needs two settings:
+  - In the Google OAuth client, the redirect URI `https://<project>.supabase.co/auth/v1/callback`.
+  - In Supabase → Authentication → URL Configuration, the site's URL (for example `https://learnchartsense.vercel.app/**`).
 
-Restart Uvicorn after changing backend code: the command above does not reload on its own.
+A Docker image that serves both from one container is also available (`Dockerfile`, see [deployment](docs/DEPLOYMENT.md)).
 
-To show **Call Sarita**, add her number to `frontend/.env` as `VITE_SARITA_PHONE=+91…` and restart Vite. Phones dial it; other devices show a code to scan. Do not commit the number.
+## Tests
 
-To try the app on a phone, start Vite with `--host 0.0.0.0`, put both devices on the same Wi-Fi, and open the Network address Vite prints.
-
-Run the tests from the repository root:
+From the repository root:
 
 ```sh
-.venv/bin/python -m unittest backend.tests.test_app backend.tests.test_language backend.tests.test_market_api backend.tests.test_market_models
-cd frontend && npm test
-``` See the [API contracts](docs/API_CONTRACTS.md) and [market workspace architecture](docs/ARCHITECTURE.md) for the data path and verification steps.
+.venv/bin/python -m unittest $(ls backend/tests/test_*.py | sed 's#/#.#g; s#\.py$##')
+cd frontend && npm run typecheck && npm test
+```
+
+The Postgres integration tests run only when `CHARTSENSE_TEST_DATABASE_URL` is set.
+
+To compare lesson translations before and after (this makes live Sarvam calls):
+
+```sh
+PYTHONPATH=. .venv/bin/python evals/tools/translation_compare.py hi-IN bn-IN ta-IN
+```
+
+## Status
+
+**Live and verified on the public site:**
+- Lessons with Sarvam narration
+- Sarvam translations
+- The chat instructor
+- Call Sarita by phone
+- Analytics stored in Supabase
+
+**Needs owner configuration:**
+- Google sign-in (the redirect URIs above)
+- Sarita in the browser (Sarvam org ID, workspace ID and Voice Agents key)
+- The Sarita webhook secret
+
+**Local only:** real Kraken prices, until permission is granted.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { track } from '../analytics/track';
 import { phone } from '../call/sarita';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
@@ -7,6 +7,19 @@ import { AskPicture, LearnPicture, PractisePicture, Room } from './pictures';
 const KEY = 'chartsense.welcome';
 export const welcomeSeen = () => { try { return localStorage.getItem(KEY) === 'seen'; } catch { return false; } };
 const markSeen = () => { try { localStorage.setItem(KEY, 'seen'); } catch { /* it is simply shown again */ } };
+const SESSION = 'chartsense.welcome-session';
+/** The welcome page opens first once per browser session (each new tab or visit to the link), and at /welcome. */
+let first: boolean | undefined;
+/** Decided once per page load, so React's double render in development does not flip it. */
+export const welcomeFirst = () => (first ??= decideFirst());
+const decideFirst = () => {
+  try {
+    if (location.pathname.replace(/\/+$/, '') === '/welcome') return true;
+    if (sessionStorage.getItem(SESSION)) return false;
+    sessionStorage.setItem(SESSION, '1');
+    return true;
+  } catch { return !welcomeSeen(); }
+};
 
 interface Props {
   /** What the main button does. Missing once every lesson is done. */
@@ -15,10 +28,14 @@ interface Props {
   onAsk(): void;
   onMarket(): void;
   onHome(): void;
+  /** Accounts are configured and nobody is signed in: show Log in / Sign up. */
+  onAccount?(): void;
+  /** Shown in the header while signed in. */
+  account?: ReactNode;
 }
 
 /** One screen, not a slideshow: what is here, when each part is useful, and one place to begin. */
-export function Welcome({ start, onLessons, onAsk, onMarket, onHome }: Props) {
+export function Welcome({ start, onLessons, onAsk, onMarket, onHome, onAccount, account }: Props) {
   const { t } = useLanguage();
   const [firstTime] = useState(() => !welcomeSeen());
   useEffect(() => { markSeen(); track({ name: 'welcome_shown' }); }, []);
@@ -30,7 +47,12 @@ export function Welcome({ start, onLessons, onAsk, onMarket, onHome }: Props) {
   ];
   return (
     <main className="welcome" data-look="gallery">
-      <header className="welcome-top"><span className="brand">ChartSense</span><LanguageMenu /></header>
+      <header className="welcome-top"><span className="brand">ChartSense</span>
+        <span className="welcome-top-end">
+          <LanguageMenu />
+          {onAccount ? <button type="button" className="second welcome-account" onClick={() => { track({ name: 'welcome_choice', choice: 'account' }); onAccount(); }}>{t('Log in / Sign up')}</button> : account}
+        </span>
+      </header>
       <section className="welcome-words">
         <h1>{t('Learn to read a price chart, starting from zero.')}</h1>
         <div>

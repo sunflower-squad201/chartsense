@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import type { Mission } from '../api';
+import { finishLearningSession, startLearningSession, type SessionSource } from '../learning/sessions';
 import { MarketChart } from '../chart/MarketChart';
 import { timeframes } from '../chart/timeframes';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
@@ -8,9 +10,29 @@ import { Menu } from './Menu';
 import { ReplayBar, stepOf } from './ReplayBar';
 import { useSession } from './useSession';
 
-export function Workspace({ mission, onLeave }: { mission: Mission; onLeave(): void }) {
+/** A learning session for signed-in learners (start on open, finish on leave). Guests send nothing. */
+function useLearningSession(lesson: Mission['id'], source: SessionSource, recommendationId: string | null | undefined, done: boolean) {
+  const id = useRef<string | null>(null);
+  const finished = useRef(false);
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  useEffect(() => {
+    let on = true;
+    finished.current = false;
+    void startLearningSession(lesson, source, recommendationId).then((x) => { if (on) id.current = x; else void finishLearningSession(x, false); });
+    return () => { on = false; if (!finished.current) void finishLearningSession(id.current, doneRef.current); id.current = null; };
+  }, [lesson, source, recommendationId]);
+  useEffect(() => {
+    if (done && id.current && !finished.current) { finished.current = true; void finishLearningSession(id.current, true); }
+  }, [done]);
+  return () => id.current;
+}
+
+export function Workspace({ mission, onLeave, source = 'lesson_list', recommendationId }: { mission: Mission; onLeave(): void; source?: SessionSource; recommendationId?: string | null }) {
   const { t, heard } = useLanguage();
-  const s = useSession(mission.id, heard);
+  const sessionRef = useRef<() => string | null>(() => null);
+  const s = useSession(mission.id, heard, () => sessionRef.current());
+  sessionRef.current = useLearningSession(mission.id, source, recommendationId, s.phase === 'done');
   const { at, count } = stepOf(s);
   const today = s.days[s.days.length - 1];
   const state = !s.session ? 'Loading' : s.beat ? (s.beat.ask && !s.settling ? 'Waiting for you' : s.playing ? 'Lesson playing' : 'Lesson paused') : s.phase === 'done' ? 'Finished' : 'Waiting for you';

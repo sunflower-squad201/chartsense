@@ -73,12 +73,22 @@ export function createMarketApi(baseUrl = '', fetcher: typeof fetch = fetch) {
     },
     /** Without a timeframe: the latest 96 fifteen-minute candles (one day). */
     async candles(signal?: AbortSignal, timeframe?: MarketTimeframe, instrument = DEMO.id): Promise<MarketSeries> {
-      if (import.meta.env.MODE === 'single') return (await import('./previewMarket')).previewCandles(timeframe ?? '15m');
+      const preview = async () => (await import('./previewMarket')).previewCandles(timeframe ?? '15m');
+      if (import.meta.env.MODE === 'single') return preview();
       const limit = timeframe ? MARKET_TIMEFRAMES.find((t) => t.id === timeframe)!.limit : 96;
       const query = new URLSearchParams({ instrument, timeframe: timeframe ?? '15m', limit: String(limit) });
-      const response = await fetcher(`${root}/api/market/candles?${query}`, {
-        signal, cache: 'no-store', headers: { Accept: 'application/json' },
-      });
+      let response: Response;
+      try {
+        response = await fetcher(`${root}/api/market/candles?${query}`, {
+          signal, cache: 'no-store', headers: { Accept: 'application/json' },
+        });
+      } catch (error) {
+        // No backend at all (a frontend-only deployment): the made-up market is bundled.
+        if (instrument === DEMO.id && !signal?.aborted) return preview();
+        throw error;
+      }
+      // No market API on this host (404) or a static host's HTML page: same bundled made-up market.
+      if (instrument === DEMO.id && (response.status === 404 || (response.headers.get('content-type') ?? '').includes('text/html'))) return preview();
       if (!response.ok) throw new Error(`Market data is unavailable (HTTP ${response.status}).`);
       const data: unknown = await response.json().catch(() => null);
       if (!isSeries(data) || (timeframe && data.metadata.timeframe !== timeframe)) throw new Error('Market data has an unexpected format.');

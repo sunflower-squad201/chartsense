@@ -30,12 +30,21 @@ class LanguageTests(TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def route(self, handler):
-        """Send the SDK's requests to `handler` instead of Sarvam."""
+    def route(self, handler, chat=None):
+        """Send the SDK's requests to `handler` instead of Sarvam.
+
+        Chat requests (context-aware translation) go to `chat`; by default they fail, so the
+        Mayura / Sarvam Translate fallback is what these tests exercise.
+        """
         real = sarvam_language._client
 
+        def split(request):
+            if request.url.path.endswith("/chat/completions"):
+                return chat(request) if chat else httpx.Response(503, json={"error": {"message": "unavailable"}})
+            return handler(request)
+
         def fake(key, transport):
-            return real(key, httpx.MockTransport(handler))
+            return real(key, httpx.MockTransport(split))
 
         p = patch.object(sarvam_language, "_client", side_effect=fake)
         p.start()
@@ -68,6 +77,38 @@ class LanguageTests(TestCase):
 
         self.client.post("/api/translate", json={"texts": ["Play"], "to": "ur-IN"})
         self.assertEqual(calls[-1]["model"], "sarvam-translate:v1")
+
+    def test_context_translation_is_used_first_and_validated(self):
+        translate_calls, chat_calls = [], []
+
+        def chat(request):
+            body = json.loads(request.content)
+            chat_calls.append(body)
+            texts = json.loads(body["messages"][1]["content"])["texts"]
+            # "Pause" comes back in English: rejected, so it falls back to Mayura.
+            outs = ["कीमत वापस नीचे आई" if t == "It falls back" else t for t in texts]
+            message = {"role": "assistant", "content": json.dumps({"translations": outs}, ensure_ascii=False)}
+            return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 0, "model": "m",
+                                             "choices": [{"index": 0, "message": message, "finish_reason": "stop"}]})
+
+        def handler(request):
+            body = json.loads(request.content)
+            translate_calls.append(body)
+            return httpx.Response(200, json={"request_id": "x", "translated_text": "रोकें", "source_language_code": "en-IN"})
+
+        self.route(handler, chat)
+        r = self.client.post("/api/translate", json={"texts": ["It falls back", "Pause"], "to": "hi-IN"})
+        self.assertEqual(r.json(), {"texts": ["कीमत वापस नीचे आई", "रोकें"]})
+        self.assertEqual(len(chat_calls), 1)
+        system = chat_calls[0]["messages"][0]["content"]
+        self.assertIn("never that someone refuses", system)
+        self.assertIn("resistance", system)
+        self.assertEqual([c["input"] for c in translate_calls], ["Pause"])
+
+    def test_context_translation_skipped_for_languages_it_does_not_cover(self):
+        self.route(lambda request: httpx.Response(200, json={"request_id": "x", "translated_text": "ٹھیک", "source_language_code": "en-IN"}),
+                   chat=lambda request: self.fail("no chat request expected for Urdu"))
+        self.assertEqual(self.client.post("/api/translate", json={"texts": ["Play"], "to": "ur-IN"}).json(), {"texts": ["ٹھیک"]})
 
     def test_english_needs_no_provider(self):
         self.route(lambda request: self.fail("no request expected"))

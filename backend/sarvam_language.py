@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
+import os
 from pathlib import Path
 from threading import Lock
 from typing import Dict, List, Optional, Tuple
@@ -11,7 +12,7 @@ import httpx
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
-from .sarvam_provider import ProviderError, api_key, provider_error
+from .sarvam_provider import MODEL as CHAT_MODEL, ProviderError, api_key, provider_error
 
 logger = logging.getLogger("uvicorn.error.chartsense.language")
 
@@ -23,13 +24,89 @@ TRANSLATE_ONLY = (
 LANGUAGES = MAYURA + TRANSLATE_ONLY
 SOURCE = "en-IN"
 
-CACHE_FILE = Path(__file__).with_name(".cache") / "translations.json"
+# Vercel's filesystem is read-only except /tmp (kept only while an instance lives).
+CACHE_FILE = (Path("/tmp/chartsense") if os.environ.get("VERCEL") else Path(__file__).with_name(".cache")) / "translations.json"
 _lock = Lock()
 _cache: Optional[Dict[str, str]] = None
 
 
+# Bump when the translation method changes, so cached results from the old method are not reused.
+METHOD = "ctx1"
+
+
 def _key(to: str, text: str) -> str:
-    return f"{to}\u241f{text}"
+    return f"{METHOD}\u241f{to}\u241f{text}"
+
+
+# Context-aware translation (Sarvam chat model) for the languages it handles well. Mayura and
+# Sarvam Translate see one line with no context, so "it turned down" came back as "it refused" and
+# "then turn down" as an instruction to the learner. The model gets the lesson context and a glossary.
+CONTEXT_LANGUAGES = MAYURA[1:]  # every Mayura language except English itself
+LANGUAGE_NAMES = {
+    "hi-IN": "Hindi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam",
+    "mr-IN": "Marathi", "od-IN": "Odia", "pa-IN": "Punjabi", "ta-IN": "Tamil", "te-IN": "Telugu",
+}
+KEEP_IN_ENGLISH = ("support", "resistance", "candle", "bar", "breakout", "false breakout", "chart", "stop loss", "Sarita", "ChartSense")
+CONTEXT_PROMPT = (
+    "You translate the interface and lesson text of ChartSense, a free practice app that teaches complete "
+    "beginners in India to read a price chart. Prices are made up; nobody trades real money.\n"
+    "Rules:\n"
+    "1. Translate the meaning into simple, spoken, conversational {language}, the way a friendly teacher talks "
+    "to a beginner, not formal written language. Address the learner respectfully (Hindi: aap; Bengali: "
+    "apni; Tamil: neenga).\n"
+    "2. Unless the text says otherwise, 'it' means the price on the chart. 'Goes back down', 'falls', 'turns down' and "
+    "'drops' mean the price moves down, never that someone refuses. A 'day' is one bar (candle) on the chart; 'bar' never means 'times'.\n"
+    "3. Keep these terms as the English word in Latin letters: " + ", ".join(KEEP_IN_ENGLISH) + ". "
+    "Translate every other word. Always translate 'price' into the everyday word (Hindi: कीमत, Bengali: দাম, "
+    "Tamil: விலை). Never leave English words untranslated except these terms.\n"
+    "4. Keep numbers, symbols such as ₹ and %, and placeholders exactly as written.\n"
+    "5. A short label (a button or a heading) stays short. Never explain, add or drop information.\n"
+    "Return only JSON: {{\"translations\": [...]}} with one string per input text, in the same order."
+)
+CONTEXT_BATCH = 12
+
+
+def _looks_translated(source: str, out: str, to: str) -> bool:
+    """Plausible, and actually in a non-Latin script for these languages (not English sent back)."""
+    if not out or not _plausible(source, out):
+        return False
+    letters = [c for c in out if c.isalpha()]
+    if not letters:
+        return out.strip() == source.strip()
+    native = sum(1 for c in letters if ord(c) > 0x024F)
+    return native / len(letters) >= 0.4
+
+
+def _translate_with_context(client: SarvamAI, texts: List[str], to: str) -> Dict[str, str]:
+    """One chat request per batch. Returns only the texts that came back valid; the caller falls back for the rest."""
+    done: Dict[str, str] = {}
+    system = CONTEXT_PROMPT.format(language=LANGUAGE_NAMES[to])
+    for start in range(0, len(texts), CONTEXT_BATCH):
+        batch = texts[start:start + CONTEXT_BATCH]
+        user = json.dumps({"target_language": LANGUAGE_NAMES[to], "texts": batch}, ensure_ascii=False)
+        try:
+            response = client.chat.completions_v2(
+                model=CHAT_MODEL,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                max_tokens=min(4000, 300 + 6 * sum(len(t) for t in batch)),
+                temperature=0.1,
+                reasoning_effort=None,
+                response_format={"type": "json_object"},
+                stream=False,
+                request_options={"max_retries": 1},
+            )
+            choice = response.choices[0] if response.choices else None
+            content = choice.message.content if choice and choice.message else None
+            data = json.loads(content[content.index("{"):content.rindex("}") + 1]) if content else None
+        except (ApiError, httpx.TimeoutException, httpx.RequestError, ValueError, AttributeError, TypeError, IndexError):
+            continue
+        outs = data.get("translations") if isinstance(data, dict) else None
+        if not isinstance(outs, list) or len(outs) != len(batch):
+            continue
+        for text, out in zip(batch, outs):
+            if isinstance(out, str) and _looks_translated(text, out.strip(), to):
+                done[text] = out.strip()
+    return done
 
 
 def _load() -> Dict[str, str]:
@@ -104,11 +181,15 @@ def translate_texts(texts: List[str], to: str, *, transport: Optional[httpx.Base
                 return None
 
         try:
+            done: Dict[str, str] = {}
+            if to in CONTEXT_LANGUAGES:
+                done = _translate_with_context(client, missing, to)
+            rest = [text for text in missing if text not in done]
             with ThreadPoolExecutor(max_workers=6) as pool:
-                results = list(pool.map(work, missing))
+                results = list(pool.map(work, rest))
         finally:
             http_client.close()
-        done = {text: out for text, out in zip(missing, results) if out is not None}
+        done.update({text: out for text, out in zip(rest, results) if out is not None})
         if not done and failures:
             raise failures[0]
         if failures:

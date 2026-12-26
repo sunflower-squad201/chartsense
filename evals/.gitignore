@@ -1,0 +1,5 @@
+# The repository .gitignore ignores every `datasets/` and `data/` folder (private learner data).
+# Evaluation fixtures here are synthetic and reviewed, so they are version-controlled.
+!datasets/
+!datasets/**
+__pycache__/

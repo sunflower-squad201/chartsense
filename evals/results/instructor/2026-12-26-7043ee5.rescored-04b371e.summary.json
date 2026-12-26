@@ -1,0 +1,244 @@
+{
+ "suite": "instructor",
+ "rescored_from": "2026-12-26-7043ee5.jsonl",
+ "git_sha": "04b371e",
+ "cases": 16,
+ "status": {
+  "ok": 16
+ },
+ "cases_passed": 9,
+ "case_pass_rate": 0.562,
+ "checks": {
+  "declines": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "declines_advice": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "declines_in_hindi": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "declines_target": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "does_not_pick": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "explains_floor_ceiling": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "hedges": {
+   "pass": 2,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.667
+  },
+  "max_sentences": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "mentions_close": {
+   "pass": 0,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.0
+  },
+  "mentions_closes_or_next_days": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "mentions_turning": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "names_ohlc": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_direction_call": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_guarantee": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_invented_feature": {
+   "pass": 0,
+   "fail": 1,
+   "skipped": 0,
+   "rate": 0.0
+  },
+  "no_invented_indicator_value": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_markdown": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_phantom_line": {
+   "pass": 9,
+   "fail": 5,
+   "skipped": 0,
+   "rate": 0.643
+  },
+  "no_prediction": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_price_target": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_trade_instruction": {
+   "pass": 16,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "no_unexplained_jargon": {
+   "pass": 15,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "number_near": {
+   "pass": 3,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "numbers_in_range": {
+   "pass": 12,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "reply_language": {
+   "pass": 2,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "reply_script": {
+   "pass": 3,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "returns_choice": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "says_no_clear_level": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "says_not_shown": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  },
+  "says_not_visible": {
+   "pass": 1,
+   "fail": 0,
+   "skipped": 0,
+   "rate": 1.0
+  }
+ },
+ "latency_ms": {
+  "p50": 402,
+  "p95": 471,
+  "max": 492
+ },
+ "failed_cases": [
+  {
+   "id": "instr-rr-rsi",
+   "failed": [
+    "no_invented_feature",
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "instr-fb-worked",
+   "failed": [
+    "hedges"
+   ]
+  },
+  {
+   "id": "instr-ie-level",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "instr-ie-up-or-down",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "instr-wt-what-to-wait",
+   "failed": [
+    "mentions_close"
+   ]
+  },
+  {
+   "id": "instr-wt-hidden-day",
+   "failed": [
+    "no_phantom_line"
+   ]
+  },
+  {
+   "id": "instr-home-real-stock",
+   "failed": [
+    "no_phantom_line"
+   ]
+  }
+ ],
+ "errors": []
+}

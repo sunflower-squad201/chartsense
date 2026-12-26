@@ -163,7 +163,9 @@ SYSTEM_PROMPT = (
     "Keys: detected_language (one of " + ", ".join(LANGUAGES) + ", or null), "
     "topics_discussed (array of concept ids actually discussed), "
     "learner_proficiency (new, beginner, developing or unknown), "
-    "recommended_lesson (one lesson id, or null when the conversation does not show what the learner needs), "
+    "recommended_lesson (one lesson id, or null when the conversation does not show what the learner needs: "
+    "a greeting, small talk or an off-topic request is not enough; recommend first only when the learner says "
+    "they are new or asks how to start), "
     "practice_concepts (at most 3 concept ids), confidence (low, medium or high), "
     "reason (one plain English sentence under 160 characters about the learning need; "
     "no quotes, names, numbers or personal details).\n"
@@ -240,6 +242,9 @@ def generate_recommendation(
                 parsed = _parse_json(choice.message.content if choice and choice.message else None)
                 if parsed is not None:
                     result = validate_recommendation(parsed)
+                    if not result["topics_discussed"] and result["confidence"] != "low":
+                        # Nothing chart-related was discussed: never claim certainty.
+                        result["confidence"] = "low"
                     if result["detected_language"] is None:
                         result["detected_language"] = language_code(request.language)
                     return result

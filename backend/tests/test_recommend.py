@@ -129,6 +129,11 @@ class RecommendRouteTests(TestCase):
         self.assertIsNone(response.json()["recommended_lesson"])
         self.assertEqual(response.json()["topics_discussed"], ["support", "resistance"])
 
+    def test_no_topics_caps_confidence_low(self):
+        greeting = {**GOOD, "topics_discussed": [], "recommended_lesson": "first", "confidence": "high"}
+        response, _ = self.post(lambda r, n: httpx.Response(200, json=completion(json.dumps(greeting))))
+        self.assertEqual((response.json()["recommended_lesson"], response.json()["confidence"]), ("first", "low"))
+
     def test_provider_failure_never_echoes_turns_or_body(self):
         response, _ = self.post(lambda r, n: httpx.Response(500, json={"error": TEST_KEY}))
         self.assertEqual(response.status_code, 502)

@@ -74,7 +74,8 @@ describe('practice attempts', () => {
   it('builds the 4.5 body with a UUID and no free text', () => {
     const b = body();
     expect(b.client_attempt_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(b).toMatchObject({ scenario_id: 'support-resistance', stance: 'holds', hints_used: 1, concept_ids: ['support', 'resistance'], assessment: 'sound', session_id: 's-1' });
+    expect(b.scenario_id).toMatch(/^[A-Za-z0-9][A-Za-z0-9_:/.-]*$/);
+    expect(b).toMatchObject({ scenario_id: 'support-resistance:chart-1', stance: 'holds', hints_used: 1, concept_ids: ['support', 'resistance'], assessment: 'sound', session_id: 's-1' });
     expect(Object.keys(b).sort()).toEqual(['assessment', 'client_attempt_id', 'concept_ids', 'hints_used', 'scenario_id', 'session_id', 'stance']);
   });
   it('keeps a guest attempt in this browser only', async () => {

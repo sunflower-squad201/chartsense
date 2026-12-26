@@ -52,7 +52,7 @@ export function evidence(e: ConceptEstimate): string {
   if (!e.attempts) return 'No practice yet.';
   const tries = `${e.attempts} ${e.attempts === 1 ? 'attempt' : 'attempts'}`;
   if (!e.soundScenarios) return e.status === 'developing' ? `${tries}, read soundly with extra hints.` : `${tries}, none read soundly yet.`;
-  const charts = `${e.soundScenarios} different ${e.soundScenarios === 1 ? 'chart' : 'charts'} read soundly`;
+  const charts = e.soundScenarios === 1 ? '1 chart read soundly' : `${e.soundScenarios} different charts read soundly`;
   return `${charts}, ${e.hints} ${e.hints === 1 ? 'hint' : 'hints'} used (${tries}).`;
 }
 

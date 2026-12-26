@@ -94,7 +94,7 @@ export function SaritaVoice({ controller, state, preview, screen, lesson, maxSec
         <p className="call-note">{t(preview
           ? 'This preview plays a short scripted conversation so the screens can be checked. It does not use your microphone and is not Sarita.'
           : 'Sarita listens and answers out loud, and you can interrupt her. Your browser will ask to use the microphone.')}</p>
-        <p className="call-note">{t(`Up to ${Math.round(maxSeconds / 60)} minutes.`)} {t(sdkName ? `Sarita will start in ${language.name}.` : chosen ? VOICE_LANGUAGE_NOTICE : 'Sarita will detect your language.')}</p>
+        <p className="call-note">{t(maxSeconds < 120 ? `Up to ${maxSeconds} seconds.` : `Up to ${Math.round(maxSeconds / 60)} minutes.`)} {t(sdkName ? `Sarita will start in ${language.name}.` : chosen ? VOICE_LANGUAGE_NOTICE : 'Sarita will detect your language.')}</p>
       </>}
 
       {state.phase === 'error' && state.error && <p className="voice-problem" dir="auto">{t(PROBLEM[state.error])}</p>}
@@ -109,7 +109,7 @@ export function SaritaVoice({ controller, state, preview, screen, lesson, maxSec
         </> : state.phase === 'error' && state.error && !RETRYABLE.includes(state.error) ? (
           <button ref={startButton} type="button" className="main" onClick={onTypeInstead}>{t('Type to Sarita instead')}</button>
         ) : (
-          <button ref={startButton} type="button" className="main voice-start" onClick={start}>{mic}<span>{t(state.phase === 'error' ? 'Try again' : state.phase === 'ended' ? 'Talk again' : 'Start talking')}</span></button>
+          <button ref={startButton} type="button" className={`${state.phase === 'ended' ? 'second' : 'main'} voice-start`} onClick={start}>{mic}<span>{t(state.phase === 'error' ? 'Try again' : state.phase === 'ended' ? 'Talk again' : 'Start talking')}</span></button>
         )}
         {state.phase === 'error' && state.error && RETRYABLE.includes(state.error) && <button type="button" className="tool" onClick={onTypeInstead}>{t('Type instead')}</button>}
       </div>

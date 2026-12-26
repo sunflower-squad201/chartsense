@@ -43,9 +43,19 @@ export function readLocalAttempts(store: Store): LocalAttempt[] {
 }
 export const queuedCount = (store: Store) => read<Queued>(store, QUEUE_KEY).length;
 
+/**
+ * The chart the learner made their call on, `<lesson-id>:<scenario>` (Agent 3's 4.5 rule). Each lesson
+ * has one decision chart this milestone: its two endings follow the same, already-made call, so they
+ * are not separate scenarios (counting them would let one reading count twice).
+ */
+export const LESSON_SCENARIO: Record<LessonId, string> = {
+  first: 'first:chart-1', 'support-resistance': 'support-resistance:chart-1', 'role-reversal': 'role-reversal:chart-1',
+  'failed-breakout': 'failed-breakout:chart-1', 'insufficient-evidence': 'insufficient-evidence:chart-1', waiting: 'waiting:chart-1',
+};
+
 export function newAttempt(input: { lesson: LessonId; stance: Stance; hints: number; concepts: ConceptId[]; assessment: Assessment; sessionId?: string | null }): AttemptBody {
   return {
-    client_attempt_id: uuid(), scenario_id: input.lesson, stance: input.stance,
+    client_attempt_id: uuid(), scenario_id: LESSON_SCENARIO[input.lesson], stance: input.stance,
     hints_used: Math.max(0, Math.min(100, Math.floor(input.hints))), concept_ids: [...new Set(input.concepts)], assessment: input.assessment,
     ...(input.sessionId ? { session_id: input.sessionId } : {}),
   };

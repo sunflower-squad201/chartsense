@@ -79,7 +79,7 @@ class PostgresIntegrationTests(LearnerAppMixin, unittest.TestCase):
     def setUp(self):
         with self.pg.begin() as conn:
             conn.execute(text("DELETE FROM chartsense.learner_profiles"))
-            for table in ("voice_sessions", "webhook_events", "analytics_events"):
+            for table in ("voice_sessions", "recommend_usage", "webhook_events", "analytics_events"):
                 conn.execute(text(f"DELETE FROM chartsense.{table}"))
         self.start_app(self.pg)
         self.store = SqlSaritaStore(engine=self.pg)
@@ -106,7 +106,7 @@ class PostgresIntegrationTests(LearnerAppMixin, unittest.TestCase):
 
     def test_rls_on_and_browser_roles_have_no_access(self):
         tables = [t.name for t in Base.metadata.sorted_tables if t.schema == "chartsense"]
-        self.assertEqual(len(tables), 11)
+        self.assertEqual(len(tables), 12)
         for table in tables:
             with self.subTest(table=table):
                 self.assertTrue(self.scalar("SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(:t)", t=f"chartsense.{table}"))
@@ -178,6 +178,15 @@ class PostgresIntegrationTests(LearnerAppMixin, unittest.TestCase):
         self.assertEqual(sum(r.ok for r in results), 10)  # global limit, never exceeded under concurrency
         self.assertLessEqual(self.store.count_voice_sessions("same", day), 3)
         self.assertEqual(self.store.count_all_voice_sessions(day), 10)
+
+    def test_concurrent_recommend_consumption_stops_at_limit(self):
+        day = date(2026, 12, 26)
+        results = []
+        threads = [threading.Thread(target=lambda: results.append(self.store.consume_recommendation("same", 5, day))) for _ in range(20)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        self.assertEqual(results.count(True), 5)
+        self.assertEqual(self.scalar("SELECT count FROM chartsense.recommend_usage WHERE identity_hash = 'same'"), 5)
 
     def test_concurrent_webhook_claims_have_one_winner(self):
         results = []

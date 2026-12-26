@@ -20,7 +20,7 @@ SESSION_SOURCES = ("home", "sarita_voice", "sarita_phone", "lesson_list", "marke
 SESSION_STATUSES = ("started", "completed", "abandoned")
 RECOMMENDATION_SOURCES = ("sarita_voice", "instructor")
 MASTERY_STATUSES = ("not_started", "practising", "developing", "demonstrated")
-VOICE_STATUSES = ("pending", "issued")
+VOICE_STATUSES = ("pending", "issued", "failed")
 WEBHOOK_STATUSES = ("received", "processed", "rejected")
 
 
@@ -199,6 +199,20 @@ class VoiceSession(Base):
     # Set only when the learner was signed in and opted into history at issuance.
     learner_id = Column(Uuid, ForeignKey("chartsense.learner_profiles.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class RecommendUsage(Base):
+    """Per-identity daily counter for POST /api/sarita/recommend. Hashes only."""
+    __tablename__ = "recommend_usage"
+    __table_args__ = (
+        CheckConstraint("count >= 0", name="ck_recommend_usage_count"),
+        Index("ix_chartsense_recommend_usage_updated", "updated_at"),
+        {"schema": SCHEMA},
+    )
+    identity_hash = Column(String(128), primary_key=True)
+    day = Column(Date, primary_key=True)  # UTC day
+    count = Column(Integer, nullable=False, server_default="0")
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class WebhookEvent(Base):

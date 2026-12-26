@@ -15,7 +15,7 @@ from typing import Dict, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
 
-from .db_models import AnalyticsEvent, SaritaConversation, VoiceSession, WebhookEvent
+from .db_models import AnalyticsEvent, RecommendUsage, SaritaConversation, VoiceSession, WebhookEvent
 
 RETENTION = {
     # table: (model, timestamp column, period)
@@ -23,6 +23,7 @@ RETENTION = {
     "analytics_events": (AnalyticsEvent, AnalyticsEvent.received_at, timedelta(days=180)),
     "voice_sessions": (VoiceSession, VoiceSession.created_at, timedelta(days=30)),
     "webhook_events": (WebhookEvent, WebhookEvent.received_at, timedelta(days=30)),
+    "recommend_usage": (RecommendUsage, RecommendUsage.updated_at, timedelta(days=30)),
 }
 _last_run: Optional[float] = None
 _lock = threading.Lock()

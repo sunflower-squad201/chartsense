@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Connection, Engine
 
 from . import catalog
-from .db_models import LearnerSettings, SaritaConversation, VoiceSession, WebhookEvent
+from .db_models import LearnerSettings, RecommendUsage, SaritaConversation, VoiceSession, WebhookEvent
 
 # Two-key advisory lock namespace: (VOICE_LOCK_NAMESPACE, day ordinal).
 VOICE_LOCK_NAMESPACE = 0x43530001
@@ -28,8 +28,8 @@ SUMMARY_MAX_CHARS = 300
 @dataclass(frozen=True)
 class Reservation:
     ok: bool
-    reason: Optional[Literal["identity", "global"]] = None
-    row_id: Optional[str] = None
+    reason: Optional[Literal["identity", "global"]]
+    row_id: Optional[str]
 
 
 class SaritaStore(Protocol):
@@ -45,10 +45,12 @@ class SaritaStore(Protocol):
 
     def linked_learner_for_reference(self, reference_hash: str) -> Optional[UUID]: ...
 
+    def consume_recommendation(self, identity_hash: str, per_identity_limit: int, day: date) -> bool: ...
+
     def claim_webhook(self, dedup_hash: str) -> bool: ...
 
     def save_conversation_summary(
-        self, learner_id: UUID, summary: str, topics: Sequence[str], recommended_lesson: Optional[str],
+        self, learner_id: UUID, summary: str, topics: List[str], recommended_lesson: Optional[str],
     ) -> None: ...
 
 
@@ -62,6 +64,8 @@ def _insert(conn: Connection, table):
 
 class SqlSaritaStore:
     """Each method runs in its own short transaction."""
+
+    durable = True  # voice issuance refuses to run on a non-durable (in-memory) store
 
     def __init__(self, engine: Optional[Engine] = None, engine_factory: Optional[Callable[[], Engine]] = None):
         if engine is None and engine_factory is None:
@@ -119,21 +123,23 @@ class SqlSaritaStore:
 
         A transaction-scoped advisory lock on the day serialises concurrent
         reservations, so two requests cannot both take the last slot. Pending rows
-        count against the limit (a failed provider call still used a slot) unless
-        released with `release_voice_session`.
+        count against the limit, and so do rows marked failed by
+        `release_voice_session` (Agent 2's decision: a timed-out provider call may
+        already have opened a billable session).
         """
         with self.engine.begin() as conn:
             if conn.dialect.name == "postgresql":
                 conn.execute(text("SELECT pg_advisory_xact_lock(:ns, :day)"),
                              {"ns": VOICE_LOCK_NAMESPACE, "day": day.toordinal()})
-            if self._count(conn, day, identity_hash) >= per_identity_limit:
-                return Reservation(ok=False, reason="identity")
+            # Same order as Agent 2's in-memory store: global first, then identity.
             if self._count(conn, day, None) >= global_limit:
-                return Reservation(ok=False, reason="global")
+                return Reservation(ok=False, reason="global", row_id=None)
+            if self._count(conn, day, identity_hash) >= per_identity_limit:
+                return Reservation(ok=False, reason="identity", row_id=None)
             row_id = uuid4()
             conn.execute(_insert(conn, VoiceSession.__table__).values(
                 id=row_id, identity_hash=identity_hash, day=day, status="pending"))
-            return Reservation(ok=True, row_id=str(row_id))
+            return Reservation(ok=True, reason=None, row_id=str(row_id))
 
     def complete_voice_session(self, row_id: str, reference_hash: str, learner_id: Optional[UUID]) -> None:
         with self.engine.begin() as conn:
@@ -143,11 +149,11 @@ class SqlSaritaStore:
             )
 
     def release_voice_session(self, row_id: str) -> None:
-        """Extra (not in the shared interface): give a slot back when the provider call failed
-        before a session existed. Only pending rows can be released."""
+        """Mark a reservation failed after a provider error. The row stays and still counts
+        against both daily limits. Only pending rows change; issued rows are left alone."""
         with self.engine.begin() as conn:
-            conn.execute(VoiceSession.__table__.delete().where(
-                VoiceSession.id == UUID(str(row_id)), VoiceSession.status == "pending"))
+            conn.execute(update(VoiceSession).where(
+                VoiceSession.id == UUID(str(row_id)), VoiceSession.status == "pending").values(status="failed"))
 
     def linked_learner_for_reference(self, reference_hash: str) -> Optional[UUID]:
         with self.engine.connect() as conn:
@@ -155,6 +161,27 @@ class SqlSaritaStore:
                 select(VoiceSession.learner_id)
                 .where(VoiceSession.reference_hash == reference_hash, VoiceSession.learner_id.is_not(None))
             ).scalar()
+
+    # ---- /recommend usage --------------------------------------------------------
+
+    def consume_recommendation(self, identity_hash: str, per_identity_limit: int, day: date) -> bool:
+        """Atomically count this identity's /recommend calls for `day` (UTC) and record one more.
+
+        True when allowed (and now counted); False at the limit (nothing recorded). One
+        upsert statement: the row lock taken by ON CONFLICT serialises concurrent calls,
+        and the WHERE clause refuses the increment at the limit.
+        """
+        if per_identity_limit <= 0:
+            return False
+        table = RecommendUsage.__table__
+        with self.engine.begin() as conn:
+            statement = _insert(conn, table).values(identity_hash=identity_hash, day=day, count=1)
+            statement = statement.on_conflict_do_update(
+                index_elements=["identity_hash", "day"],
+                set_={"count": table.c.count + 1, "updated_at": func.now()},
+                where=table.c.count < per_identity_limit,
+            ).returning(table.c.count)
+            return conn.execute(statement).first() is not None
 
     # ---- webhooks ----------------------------------------------------------------
 

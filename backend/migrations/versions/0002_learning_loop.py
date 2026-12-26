@@ -19,7 +19,7 @@ LESSONS = ("first", "support-resistance", "role-reversal", "failed-breakout", "i
 CONCEPTS = ("candle_reading", "support", "resistance", "role_reversal", "failed_breakout", "insufficient_evidence", "waiting")
 NEW_TABLES = (
     "lesson_recommendations", "learning_sessions", "concept_mastery", "sarita_conversations",
-    "voice_sessions", "webhook_events", "analytics_events",
+    "voice_sessions", "recommend_usage", "webhook_events", "analytics_events",
 )
 
 
@@ -136,11 +136,22 @@ def upgrade():
         sa.Column("status", sa.String(8), nullable=False, server_default="pending"),
         sa.Column("learner_id", sa.Uuid(), sa.ForeignKey("chartsense.learner_profiles.id", ondelete="SET NULL"), nullable=True),
         created_at(),
-        sa.CheckConstraint(one_of("status", ("pending", "issued")), name="ck_voice_status"),
+        sa.CheckConstraint(one_of("status", ("pending", "issued", "failed")), name="ck_voice_status"),
         schema=SCHEMA,
     )
     op.create_index("ix_chartsense_voice_day_identity", "voice_sessions", ["day", "identity_hash"], schema=SCHEMA)
     op.create_index("ix_chartsense_voice_created", "voice_sessions", ["created_at"], schema=SCHEMA)
+
+    op.create_table(
+        "recommend_usage",
+        sa.Column("identity_hash", sa.String(128), primary_key=True),
+        sa.Column("day", sa.Date(), primary_key=True),
+        sa.Column("count", sa.Integer(), nullable=False, server_default="0"),
+        created_at("updated_at"),
+        sa.CheckConstraint("count >= 0", name="ck_recommend_usage_count"),
+        schema=SCHEMA,
+    )
+    op.create_index("ix_chartsense_recommend_usage_updated", "recommend_usage", ["updated_at"], schema=SCHEMA)
 
     op.create_table(
         "webhook_events",
@@ -179,6 +190,6 @@ def downgrade():
     op.drop_constraint("ck_attempt_assessment", "practice_attempts", schema=SCHEMA, type_="check")
     for column in ("client_attempt_id", "assessment", "concept_ids", "session_id"):
         op.drop_column("practice_attempts", column, schema=SCHEMA)
-    for table in ("analytics_events", "webhook_events", "voice_sessions", "sarita_conversations",
+    for table in ("analytics_events", "webhook_events", "recommend_usage", "voice_sessions", "sarita_conversations",
                   "concept_mastery", "learning_sessions", "lesson_recommendations"):
         op.drop_table(table, schema=SCHEMA)

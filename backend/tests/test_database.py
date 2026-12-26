@@ -33,7 +33,7 @@ class DatabaseTests(unittest.TestCase):
             "concept_mastery", "lesson_recommendations", "sarita_conversations",
         }
         # Hash-only and anonymous tables are not owned by a learner (docs/DATABASE.md).
-        unowned = {"voice_sessions", "webhook_events", "analytics_events"}
+        unowned = {"voice_sessions", "recommend_usage", "webhook_events", "analytics_events"}
         self.assertEqual(set(tables), learner_owned | unowned)
         for name, table in tables.items():
             ddl = str(CreateTable(table).compile(dialect=postgresql.dialect()))
@@ -41,7 +41,7 @@ class DatabaseTests(unittest.TestCase):
             if name in learner_owned:
                 self.assertIn("ON DELETE CASCADE", ddl)
         self.assertIn("ON DELETE SET NULL", str(CreateTable(tables["voice_sessions"]).compile(dialect=postgresql.dialect())))
-        for name in ("webhook_events", "analytics_events"):
+        for name in ("webhook_events", "analytics_events", "recommend_usage"):
             self.assertEqual(tables[name].foreign_keys, set(), name)
             self.assertNotIn("learner_id", tables[name].columns, name)
         self.assertTrue(Base.metadata.tables["auth.users"].info["external"])

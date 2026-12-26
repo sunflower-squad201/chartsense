@@ -714,3 +714,9 @@ button:disabled { cursor: default; }
   .account-trigger { min-height: 44px; }
   .account-trigger span { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+.account-form { display: grid; gap: 12px; }
+.account-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.account-form input { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--edge); border-radius: 9px; padding: 10px 12px; font: inherit; background: var(--paper); color: inherit; }
+.account-form .main { min-height: 44px; justify-content: center; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }

@@ -119,7 +119,13 @@ Publish the sign-in/privacy terms appropriate for the demo: account progress is
 optional and guest learning does not upload local history. Use a least-privilege
 runtime database credential rather than exposing the migration-owner role.
 
-## Google sign-in
+## Native email sign-in (default)
+
+Enable the Supabase email provider, keep the app URL in the Auth redirect allowlist, and configure custom SMTP for verification and password-reset emails to public users. Default Supabase test mail is restricted to project team addresses. No Google Cloud project is required for this flow.
+
+## Google sign-in (optional)
+
+Only set the public build argument `VITE_SUPABASE_GOOGLE_ENABLED=true` when the Google provider is configured.
 
 The browser uses Supabase Auth's PKCE flow and returns to the application's
 current origin and path. Configure **both** sets of redirects:
@@ -163,7 +169,7 @@ results or transcripts to accounts.
 - [ ] New guest can complete the beginner experience without an account.
 - [ ] There are no placeholder prices represented as live or real data.
 - [ ] One permitted live instructor request, translation and narration work.
-- [ ] Optional Google sign-in returns to the same root and the learner can
+- [ ] Native email sign-in works (and Google returns to the same root if enabled) and the learner can
   explicitly save and restore completed lesson flags; test with two accounts
   to ensure progress is isolated.
 - [ ] Phone entry works only when the dedicated Sarita number is configured.
@@ -174,6 +180,5 @@ results or transcripts to accounts.
   are appropriate before sharing a public URL.
 
 This setup packages the demo; it is not evidence of a deployed service.
-The public host URL, publishable project key, Google OAuth client/provider
-configuration, restricted runtime credential, and Sarvam call/webhook
+The public host URL, publishable project key, email Auth and SMTP configuration (Google OAuth only if enabled), restricted runtime credential, and Sarvam call/webhook
 deployment details are still needed to fully verify the public experience.

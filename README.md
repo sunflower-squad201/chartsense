@@ -32,7 +32,11 @@ See [Milestone 01 setup](docs/milestone-01.md) for independent verification and 
 
 ## Optional learner accounts and voice integration
 
-See [database setup](docs/DATABASE.md), [authentication and progress](docs/AUTH_PROGRESS.md), [Sarita voice integration](docs/SARITA_INTEGRATION.md), and [single-origin deployment](docs/DEPLOYMENT.md). Guest learning does not require a database or authentication. Account sync requires a migrated Supabase project and Google Auth configuration; live Sarita calls require the existing deployed agent.
+See [database setup](docs/DATABASE.md), [authentication and progress](docs/AUTH_PROGRESS.md), [Sarita voice integration](docs/SARITA_INTEGRATION.md), and [single-origin deployment](docs/DEPLOYMENT.md). Guest learning does not require a database or authentication. Account sync requires a migrated Supabase project and native Supabase Auth configuration; live Sarita calls require the existing deployed agent.
+
+## Run the complete app locally
+
+From the repository root, use `bash scripts/run-local.sh` to build the current frontend and serve it together with FastAPI at http://127.0.0.1:5173. Keep that Terminal open. This avoids stale development servers and cross-origin configuration.
 
 ## Launch the chart workspace
 

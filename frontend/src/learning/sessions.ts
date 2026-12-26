@@ -4,7 +4,7 @@
  *
  * Request shapes the contract leaves open are pinned here, in one place, for Agent 3 to confirm:
  *   POST  /api/me/sessions            { lesson_id, source, recommendation_id? }  → { id }
- *   PATCH /api/me/sessions/{id}       { completed }                               → any
+ *   PATCH /api/me/sessions/{id}       { status: completed | abandoned }           → any
  *   POST  /api/me/recommendations     { ...section 2 object, accepted }           → { id }
  */
 import type { LessonId } from '../catalog';
@@ -28,7 +28,7 @@ export async function finishLearningSession(id: string | null, completed: boolea
   if (!id) return;
   const t = token === undefined ? await accessToken() : token;
   if (!t) return;
-  try { await requestJson(`/api/me/sessions/${encodeURIComponent(id)}`, { method: 'PATCH', token: t, body: { completed } }, fetcher); } catch { /* best effort */ }
+  try { await requestJson(`/api/me/sessions/${encodeURIComponent(id)}`, { method: 'PATCH', token: t, body: { status: completed ? 'completed' : 'abandoned' } }, fetcher); } catch { /* best effort */ }
 }
 
 export async function saveRecommendationDecision(rec: Recommendation, accepted: boolean, fetcher: Fetcher = fetch, token?: string | null): Promise<string | null> {

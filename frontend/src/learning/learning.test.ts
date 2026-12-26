@@ -138,6 +138,10 @@ describe('learning sessions (4.5)', () => {
     const [url, init] = fetcher.mock.calls[1] as unknown as [string, RequestInit];
     expect(url).toBe('/api/me/sessions/sess-1');
     expect(init.method).toBe('PATCH');
+    // Matches backend SessionFinish (extra fields forbidden).
+    expect(JSON.parse(init.body as string)).toEqual({ status: 'completed' });
+    await finishLearningSession('sess-1', false, fetcher, 'jwt');
+    expect(JSON.parse((fetcher.mock.calls[2] as unknown as [string, RequestInit])[1].body as string)).toEqual({ status: 'abandoned' });
   });
   it('sends nothing for a guest and never throws', async () => {
     const fetcher = vi.fn(async () => res(500));

@@ -26,6 +26,16 @@ describe('market API client', () => {
     await expect(createMarketApi('', fetcher).candles()).rejects.toThrow('HTTP 503');
   });
 
+  it('uses the bundled made-up market when there is no backend, never for a real instrument', async () => {
+    for (const fetcher of [vi.fn(async () => new Response('nope', { status: 404 })), vi.fn(async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } })), vi.fn(async () => { throw new TypeError('Failed to fetch'); })]) {
+      const series = await createMarketApi('', fetcher as unknown as typeof fetch).candles(undefined, '1h');
+      expect(series.metadata.data_kind).toBe('synthetic');
+      expect(series.candles.length).toBeGreaterThan(10);
+    }
+    const missing = vi.fn(async () => new Response('nope', { status: 404 }));
+    await expect(createMarketApi('', missing as unknown as typeof fetch).candles(undefined, '1h', 'BTC/USD')).rejects.toThrow('HTTP 404');
+  });
+
   it('rejects duplicated candle times and numeric strings at runtime', async () => {
     for (const candles of [[candle, candle], [{ ...candle, close: '102' }]]) {
       const fetcher = vi.fn(async () => Response.json({ metadata, candles }));

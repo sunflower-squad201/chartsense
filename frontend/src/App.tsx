@@ -4,8 +4,7 @@ import { api, type Mission, type MissionId } from './api';
 import { LanguageProvider } from './language/LanguageContext';
 import { Entry } from './entry/Entry';
 import { FirstVisit, firstVisitDone } from './first/FirstVisitPage';
-import { Welcome, welcomeSeen } from './welcome/Welcome';
-import { hasChats } from './entry/chats';
+import { Welcome, welcomeFirst } from './welcome/Welcome';
 import { lessonDone } from './workspace/useSession';
 import { lessonPath, Lessons } from './entry/Lessons';
 import { LookPicker, useLook } from './look';
@@ -28,7 +27,7 @@ function Shell() {
   const [firstVisit, setFirstVisit] = useState(false);
   const [look, setLook] = useLook();
   /** Only someone with no history here is shown around. After that it is in the sidebar. */
-  const [welcome, setWelcome] = useState(() => !welcomeSeen() && !firstVisitDone() && !hasChats());
+  const [welcome, setWelcome] = useState(welcomeFirst);
   const [asking, setAsking] = useState(false);
   const [, refreshProgress] = useState(0);
 

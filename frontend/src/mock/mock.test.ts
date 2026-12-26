@@ -97,7 +97,7 @@ describe('timeframes', () => {
 
 describe('hand-written Hindi is all or nothing', () => {
   it('never returns a line that is half Hindi and half English', () => {
-    const line = 'This is a price. Each bar is one day. Watch it climb to here, then turn down.';
+    const line = 'This is a price. Each bar is one day. Watch the price climb to here, then fall.';
     expect(toHindi(line)).toBe(line);
   });
   it('joins sentences when every one has a checked translation', () => {

@@ -7,6 +7,19 @@ import { AskPicture, LearnPicture, PractisePicture, Room } from './pictures';
 const KEY = 'chartsense.welcome';
 export const welcomeSeen = () => { try { return localStorage.getItem(KEY) === 'seen'; } catch { return false; } };
 const markSeen = () => { try { localStorage.setItem(KEY, 'seen'); } catch { /* it is simply shown again */ } };
+const SESSION = 'chartsense.welcome-session';
+/** The welcome page opens first once per browser session (each new tab or visit to the link), and at /welcome. */
+let first: boolean | undefined;
+/** Decided once per page load, so React's double render in development does not flip it. */
+export const welcomeFirst = () => (first ??= decideFirst());
+const decideFirst = () => {
+  try {
+    if (location.pathname.replace(/\/+$/, '') === '/welcome') return true;
+    if (sessionStorage.getItem(SESSION)) return false;
+    sessionStorage.setItem(SESSION, '1');
+    return true;
+  } catch { return !welcomeSeen(); }
+};
 
 interface Props {
   /** What the main button does. Missing once every lesson is done. */

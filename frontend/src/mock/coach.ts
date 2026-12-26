@@ -27,7 +27,7 @@ export function describeEnding(history: Candle[], future: Candle[], price: numbe
   if (!future.some((c) => c.low <= price && c.high >= price)) return `Price never reached your line. It ended ${fmt(Math.abs(last - price))} ${last >= price ? 'above' : 'below'} it.`;
   const turned = last >= price === above;
   const what = turned
-    ? `price touched your line and ${above ? 'bounced up' : 'turned back down'}, ending ${fmt(Math.abs(last - price))} ${above ? 'above' : 'below'} it.`
+    ? `price touched your line and ${above ? 'bounced up' : 'went back down'}, ending ${fmt(Math.abs(last - price))} ${above ? 'above' : 'below'} it.`
     : `price ${above ? 'fell' : 'broke'} through your line, ending ${fmt(Math.abs(last - price))} ${above ? 'below' : 'above'} it.`;
   if (stance === 'unsure') return `You were not sure. This time ${what}`;
   return `${(stance === 'holds') === turned ? 'It did what you predicted' : 'It did the opposite of what you predicted'}: ${what}`;

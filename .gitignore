@@ -246,4 +246,4 @@ backend/.cache/
 
 # Vercel project link (local)
 .vercel
-.env*
+.env.local

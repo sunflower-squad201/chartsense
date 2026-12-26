@@ -71,8 +71,10 @@ function ConfiguredAccount({ client, onProgressChanged }: { client: SupabaseClie
   );
 }
 
-function AccountDialog({ session, client, recovery, onRecovered, onClose, onProgressChanged }: {
+/** `gate`: shown before the app opens. Signing in continues to what the learner chose; `onGuest` skips the account. */
+export function AccountDialog({ session, client, recovery, onRecovered, onClose, onProgressChanged, gate }: {
   session: Session | null; client: SupabaseClient; recovery: boolean; onRecovered(): void; onClose(): void; onProgressChanged(): void;
+  gate?: { onGuest(): void };
 }) {
   const { t } = useLanguage();
   const title = useId();
@@ -84,7 +86,7 @@ function AccountDialog({ session, client, recovery, onRecovered, onClose, onProg
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>(gate ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const googleEnabled = import.meta.env.VITE_SUPABASE_GOOGLE_ENABLED === 'true';
@@ -218,14 +220,17 @@ function AccountDialog({ session, client, recovery, onRecovered, onClose, onProg
       onClick={(event) => { if (event.target === box.current && !busy) box.current?.close(); }}>
       <div className="call-body">
         <header>
-          <h2 id={title}>{t(recovery ? 'Set a new password' : session ? 'Your progress' : 'Save your progress')}</h2>
+          <h2 id={title}>{t(recovery ? 'Set a new password' : session ? 'Your progress' : gate ? (mode === 'signup' ? 'Sign up to start' : 'Log in to start') : 'Save your progress')}</h2>
           <button type="button" className="icon" aria-label={t('Close')} disabled={busy} onClick={() => box.current?.close()}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" /></svg>
           </button>
         </header>
         {recovery || !session ? (
           <>
-            {!recovery && <p>{t('Make an optional account to keep completed lessons. You can continue learning without signing in.')}</p>}
+            {!recovery && <p>{t(gate ? 'Create a free account, or log in, and your lessons and answers are saved to your account on any device.' : 'Make an optional account to keep completed lessons. You can continue learning without signing in.')}</p>}
+            {!recovery && gate && googleEnabled && <button type="button" className="main account-google" disabled={busy} onClick={() => void googleSignIn()}>
+              {t('Continue with Google')}
+            </button>}
             <form className="account-form" onSubmit={submitEmail}>
               {!recovery && <label>
                 {t('Email')}
@@ -241,14 +246,16 @@ function AccountDialog({ session, client, recovery, onRecovered, onClose, onProg
             </form>
             {!recovery && <>
               <div className="account-actions">
-                {mode !== 'signin' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('Back to sign in')}</button>}
+                {mode === 'reset' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('Back to sign in')}</button>}
+                {mode === 'signup' && !gate && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('Back to sign in')}</button>}
                 {mode === 'signin' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signup')}>{t('Create an account')}</button>}
+                {mode === 'signup' && gate && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('I already have an account')}</button>}
                 {mode === 'signin' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('reset')}>{t('Forgot password?')}</button>}
               </div>
-              {googleEnabled && <button type="button" className="second account-google" disabled={busy} onClick={() => void googleSignIn()}>
+              {googleEnabled && !gate && <button type="button" className="second account-google" disabled={busy} onClick={() => void googleSignIn()}>
                 {t('Continue with Google')}
               </button>}
-              <button type="button" className="tool account-guest" disabled={busy} onClick={() => box.current?.close()}>{t('Keep learning as guest')}</button>
+              <button type="button" className="tool account-guest" disabled={busy} onClick={() => (gate ? gate.onGuest() : box.current?.close())}>{t(gate ? 'Continue without an account' : 'Keep learning as guest')}</button>
             </>}
           </>
         ) : (

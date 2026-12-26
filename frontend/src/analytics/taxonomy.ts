@@ -105,7 +105,7 @@ export type LocalEvent =
   | { name: 'market_timeframe_changed'; timeframe: string }
   | { name: 'market_ai_asked' }
   | { name: 'welcome_shown' }
-  | { name: 'welcome_choice'; choice: 'start' | 'lessons' | 'ask' | 'market' | 'home' }
+  | { name: 'welcome_choice'; choice: 'start' | 'lessons' | 'ask' | 'market' | 'home' | 'account' }
   | { name: 'first_visit_started' }
   | { name: 'market_practice_started'; instrument: string };
 

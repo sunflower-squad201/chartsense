@@ -3,11 +3,12 @@ import { api, type Mission, type MissionId } from '../api';
 import { PreviewChart } from '../chart/PreviewChart';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
 import { CallSarita } from '../call/CallSarita';
+import { AccountControl } from '../auth/AccountControl';
 import type { Step } from './Lessons';
 import { useDictation } from '../voice/useVoice';
 import { useChats, type ChatMessage } from './chats';
 
-interface Props { missions: Mission[]; picker: ReactNode; onStart(id: MissionId): void; onOpenMarket(): void; onOpenLessons(): void; onOpenGuide(): void; path: Step[]; /** Came here to ask: put the cursor in the box. */ asking: boolean; onAsked(): void }
+interface Props { missions: Mission[]; picker: ReactNode; onStart(id: MissionId): void; onOpenMarket(): void; onOpenLessons(): void; onOpenGuide(): void; path: Step[]; /** Came here to ask: put the cursor in the box. */ asking: boolean; onAsked(): void; onProgressChanged(): void }
 
 const STARTERS = ['What is a candle?', 'Why does price keep stopping at the same level?', 'How do I know when a trend is changing?'];
 const wide = (px: number) => typeof window !== 'undefined' && window.matchMedia?.(`(min-width: ${px}px)`).matches;
@@ -23,13 +24,13 @@ const Icon = {
   play: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>,
 };
 
-export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, onOpenGuide, path, asking, onAsked }: Props) {
+export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, onOpenGuide, path, asking, onAsked, onProgressChanged }: Props) {
   const { t, language, heard } = useLanguage();
   const chats = useChats();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   /** Someone new sees one thing to do. Chats and lessons stay one tap away. */
-  const [newcomer] = useState(() => !chats.chats.length && !path.some((s) => s.done));
+  const newcomer = !chats.chats.length && !path.some((s) => s.done);
   const [railOpen, setRailOpen] = useState(() => wide(900) && !newcomer);
   const voice = useDictation(text, setText, language.code);
   const end = useRef<HTMLDivElement>(null);
@@ -144,6 +145,7 @@ export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, 
         <header className="thread-head">
           {!railOpen && <button className="icon" aria-label="Show sidebar" onClick={() => setRailOpen(true)}>{Icon.panel}</button>}
           <h1 dir="auto">{chats.active ? chats.active.title : t('New chat')}</h1>
+          <AccountControl onProgressChanged={onProgressChanged} />
         </header>
         <div className="thread-body" aria-live="polite">
           {messages.length ? (

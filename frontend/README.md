@@ -114,3 +114,9 @@ is never submitted by itself.
 
 Charts by [TradingView Lightweight Charts](https://www.tradingview.com/), Apache 2.0. Its licence asks for a visible
 credit and link, which is the small logo on the chart. Type is Gabarito and Figtree, SIL Open Font License.
+
+## Optional account and progress sync
+
+Learning does not require an account. To enable the home screen's **Save progress** control, configure the Google provider in Supabase Auth and add the app's actual HTTP(S) URL as an allowed OAuth redirect URL. In `frontend/.env`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (the key begins with `sb_publishable_`). Those values are intentionally public; never provide a secret/service-role key. The build rejects other key formats. The official Supabase JS client uses PKCE and handles callback/session refresh. The backend separately verifies each bearer token with Supabase.
+
+The learner explicitly chooses to upload **completed lesson flags only** through `PUT /api/me/data`. There is no automatic guest data upload. The account dialog warns that local progress may belong to someone else. The optional restore action adds account completions to browser-local progress without deleting other completions. Guest and restored progress remain on the device after sign-out; use care on shared devices. Chats, drawings, speech, call transcripts and raw answers remain outside this sync. No Supabase credentials are needed to use the guest experience, and a standalone file hides the account control.

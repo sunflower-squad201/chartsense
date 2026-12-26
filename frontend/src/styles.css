@@ -697,3 +697,20 @@ button:disabled { cursor: default; }
 .fv-switches { gap: 12px; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
 .fv-foot .menu-button { text-decoration: none; }
 .fv-foot .menu-list { bottom: calc(100% + 8px); top: auto; left: auto; right: 0; }
+
+/* Optional account access, never a gate on learning. */
+.account-trigger { margin-inline-start: auto; display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--edge); font-size: 14px; font-weight: 650; }
+.account-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.account-dialog .call-body > :is(.main, .second) { min-height: 44px; text-align: center; justify-content: center; }
+.account-email { overflow-wrap: anywhere; color: var(--soft); font-size: 14px; }
+.account-counts { display: flex; gap: 20px; padding: 10px 0; border-block: 1px solid var(--edge); }
+.account-counts > div { flex: 1; }
+.account-counts dt { color: var(--soft); font-size: 13px; }
+.account-counts dd { margin: 0; font: 700 26px var(--display); }
+.account-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.account-consent input { flex: none; margin-block-start: 3px; accent-color: var(--learner); }
+.account-guest { justify-self: center; min-height: 40px; }
+@media (max-width: 480px) {
+  .account-trigger { min-height: 44px; }
+  .account-trigger span { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

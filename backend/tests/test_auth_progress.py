@@ -128,6 +128,25 @@ class AuthAndProgressTests(TestCase):
         self.assertFalse(b.json()["settings"]["cloud_history_opt_in"])
         self.assertEqual(b.json()["settings"]["language"], "en-IN")
 
+    def test_database_unavailable_is_sanitized_for_signed_in_users(self):
+        self.app.dependency_overrides.pop(progress.get_db_session)
+        with patch("backend.progress.get_engine", side_effect=RuntimeError("private database detail")):
+            response = self.client.get("/api/me/data", headers=self.headers())
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private database detail", response.text)
+
+    def test_recent_attempts_are_capped_and_consent_can_be_revoked(self):
+        self.client.put("/api/me/data", headers=self.headers(), json={"settings": {"cloud_history_opt_in": True}})
+        for number in range(12):
+            attempt = self.client.post("/api/me/attempts", headers=self.headers(), json={
+                "scenario_id": f"synthetic-{number}", "stance": "unsure",
+            })
+            self.assertEqual(attempt.status_code, 201, attempt.text)
+        snapshot = self.client.put("/api/me/data", headers=self.headers(), json={"settings": {"cloud_history_opt_in": False}})
+        self.assertEqual(snapshot.status_code, 200)
+        self.assertFalse(snapshot.json()["settings"]["cloud_history_opt_in"])
+        self.assertEqual(len(snapshot.json()["practice_attempts"]), 10)
+
     def test_rejects_user_id_and_conversation_fields_and_invalid_values(self):
         invalid = [
             {"learner_id": str(USER_B)}, {"settings": {"language": "invalid"}}, {"settings": {"voice_enabled": None}},

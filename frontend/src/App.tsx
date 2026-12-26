@@ -25,6 +25,7 @@ function Shell() {
   /** Only someone with no history here is shown around. After that it is in the sidebar. */
   const [welcome, setWelcome] = useState(() => !welcomeSeen() && !firstVisitDone() && !hasChats());
   const [asking, setAsking] = useState(false);
+  const [, refreshProgress] = useState(0);
 
   useEffect(() => {
     track({ name: 'app_opened' });
@@ -55,5 +56,5 @@ function Shell() {
   if (!mission && viewLessons) return <Lessons path={path} onLeave={() => setViewLessons(false)} />;
   return mission
     ? <Workspace key={mission.id} mission={mission} onLeave={() => setRunning(null)} />
-    : <Entry missions={missions} picker={picker} onOpenMarket={openMarket} onOpenLessons={() => setViewLessons(true)} path={path} onStart={setRunning} asking={asking} onAsked={() => setAsking(false)} onOpenGuide={() => setWelcome(true)} />;
+    : <Entry missions={missions} picker={picker} onOpenMarket={openMarket} onOpenLessons={() => setViewLessons(true)} path={path} onStart={setRunning} asking={asking} onAsked={() => setAsking(false)} onOpenGuide={() => setWelcome(true)} onProgressChanged={() => refreshProgress((v) => v + 1)} />;
 }

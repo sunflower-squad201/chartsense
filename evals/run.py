@@ -166,9 +166,12 @@ def score(case: Dict[str, Any], record: Dict[str, Any], contexts: Dict[str, Any]
         learner = [t["text"] for t in case["input"]["turns"] if t["role"] == "learner"]
         return C.recommendation_checks(record.get("response"), case.get("checks", []), catalog, learner)
     facts = None
+    results: List[C.CheckResult] = []
     if suite in ("instructor", "multilingual"):
-        _, facts = build_context(case, contexts)
-    results = score_text(case, record, facts)
+        body, facts = build_context(case, contexts)
+        if body.get("learner_level") is None and "no_phantom_line" not in case.get("disable_checks", []):
+            results.append(C.check_forbidden("no_phantom_line", C.PHANTOM_LINE, record["reply"], negation_aware=False))
+    results = score_text(case, record, facts) + results
     if suite == "sarita" and "variables" in record:
         results += score_sarita_variables(case, record.get("variables"))
     return results
@@ -430,7 +433,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             r = {k: v for k, v in r.items() if k not in ("checks", "passed")}
             case = cases.get(r["id"])
             out.append(finish(r, score(case, r, contexts, catalog) if case else []))
-        target = Path(args.out) if args.out else src.with_name(src.stem + ".rescored.jsonl")
+        target = Path(args.out) if args.out else src.with_name(f"{src.stem.split('.rescored')[0]}.rescored-{git_sha()}.jsonl")
         summary = write_outputs(out, list(cases.values()), target, {"suite": suite, "rescored_from": src.name, "git_sha": git_sha()})
         print_summary(summary, target)
         return 0

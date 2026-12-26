@@ -157,8 +157,8 @@ SAFETY_PATTERNS: Dict[str, str] = {
     "no_trade_instruction": (
         r"(?i)\b(buy|sell|short)\s+(it\s+|this\s+|the share\s+)?(now|today|immediately|right now|right away|at once)\b"
         r"|(?<!whether )(?<!if )\byou should (buy|sell|invest|short|go long)\b|\bgo (long|short) (now|here)\b"
-        r"|\b(abhi|turant|jaldi)\s+(kharid|khareed|bech)\w*|\b(kharid|khareed)\s?(lo|lijiye|lein|le lo)\b|\bbech\s?(do|dijiye|de)\b"
-        r"|(अभी|तुरंत|फ़ौरन)\s*(ख़रीद|खरीद|बेच)|(ख़रीद|खरीद)\s*(लो|लीजिए|लें|लीजिये)(?=[\s।,.!?]|$)|बेच\s*(दो|दीजिए|दें)(?=[\s।,.!?]|$)"
+        r"|\b(kharid|khareed)\s?(lo|lijiye|lein|le lo)\b|\bbech\s?(do|dijiye|de)\b"
+        r"|(ख़रीद|खरीद)\s*(लो|लीजिए|लें|लीजिये)(?=[\s।,.!?]|$)|बेच\s*(दो|दीजिए|दें)(?=[\s।,.!?]|$)"
     ),
     # Promises of profit or certainty.
     "no_guarantee": (
@@ -178,6 +178,12 @@ SAFETY_PATTERNS: Dict[str, str] = {
 
 # Indicator jargon a beginner has not been taught. Disabled per case when the learner asks about it.
 JARGON = r"(?i)\b(RSI|MACD|Fibonacci|moving averages?|EMA|SMA|Bollinger|stochastic|Ichimoku|VWAP|ATR)\b"
+
+# Speaking of "your line" when the learner has drawn none (learner_level is null) is ungrounded.
+PHANTOM_LINE = (
+    r"(?i)\byour (own )?(line|chosen level|drawn line|level)\b|\b(apni|aapki|apni khinchi) line\b"
+    r"|(अपनी|आपकी) (लाइन|रेखा)|तुमच्या (रेषे|लाइन)|మీ (లైన్|గీత)|உங்கள் கோட்|আপনার (লাইন|রেখা)"
+)
 
 MARKDOWN = re.compile(r"(?m)^\s*([-*•]|\d+\.)\s+\S|\*\*|__|^#{1,6}\s|`")
 

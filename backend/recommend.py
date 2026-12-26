@@ -9,16 +9,21 @@ only. Nothing in this module logs, stores or echoes them.
 """
 import json
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 from typing_extensions import Annotated, Literal
 
+from . import sarita_store
+from .auth import verify_access_token
+from .guest import NO_STORE, guest_secret, resolve_identity
+from .sarita_calls import settings
 from .sarvam_language import LANGUAGES
 from .sarvam_provider import ProviderError, api_key, provider_error
 
@@ -257,14 +262,39 @@ router = APIRouter()
 PROVIDER_STATUS = {"not_configured": 503, "provider_credits": 503, "provider_rate_limit": 503, "provider_timeout": 504}
 
 
-@router.post("/api/sarita/recommend")
-async def recommend(request: RecommendRequest):
+DEFAULT_RECOMMEND_PER_IDENTITY_PER_DAY = 30
+
+
+def recommend_limit(config: Mapping[str, str]) -> int:
+    from .sarita_calls import configured_value
     try:
-        return await run_in_threadpool(generate_recommendation, request)
+        value = int(configured_value(config, "SARITA_RECOMMEND_PER_IDENTITY_PER_DAY",
+                                     str(DEFAULT_RECOMMEND_PER_IDENTITY_PER_DAY)))
+        return value if value > 0 else DEFAULT_RECOMMEND_PER_IDENTITY_PER_DAY
+    except ValueError:
+        return DEFAULT_RECOMMEND_PER_IDENTITY_PER_DAY
+
+
+@router.post("/api/sarita/recommend")
+def recommend(request: RecommendRequest, http_request: Request):
+    """Requires a guest token or verified sign-in; counted per identity per UTC day."""
+    config = settings()
+    secret = guest_secret(config)
+    if secret is None:
+        raise HTTPException(status_code=503, detail={"code": "recommend_not_configured"}, headers=NO_STORE)
+    identity_hash, _learner = resolve_identity(http_request, secret, verify_access_token)
+    today = datetime.now(timezone.utc).date()
+    if not sarita_store.get_store().consume_recommendation(identity_hash, recommend_limit(config), today):
+        from .sarita_voice import seconds_until_next_utc_day
+        retry = seconds_until_next_utc_day()
+        return JSONResponse({"code": "recommend_limit", "retry_after_seconds": retry}, status_code=429,
+                            headers={**NO_STORE, "Retry-After": str(retry)})
+    try:
+        return JSONResponse(generate_recommendation(request), headers=NO_STORE)
     except ProviderError as error:
         # The provider's body and the learner's turns are never included.
         raise HTTPException(
             status_code=PROVIDER_STATUS.get(error.code, 502),
             detail={"code": error.code, "message": str(error)},
-            headers={"Cache-Control": "no-store"},
+            headers=NO_STORE,
         ) from None

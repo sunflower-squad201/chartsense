@@ -13,7 +13,7 @@ import time
 from collections import OrderedDict, deque
 from datetime import datetime, timezone
 from threading import Lock
-from typing import Deque, Mapping, Optional, Tuple
+from typing import Callable, Deque, Mapping, Optional, Tuple
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -78,6 +78,27 @@ def guest_identity_hash(secret: bytes, guest_id: str) -> str:
 def reference_hash(secret: bytes, reference_id: str) -> str:
     """Hash of a Sarvam session reference: the only form stored for correlation."""
     return _keyed_hash(secret, "reference", reference_id)
+
+
+def resolve_identity(request: Request, secret: bytes,
+                     verify: Callable[[str], UUID]) -> Tuple[str, Optional[UUID]]:
+    """(identity hash, signed-in learner ID) from a verified bearer token, else a guest token.
+
+    A present but malformed or invalid bearer token is a 401 (never downgraded
+    to guest). `verify` is auth.verify_access_token, passed in so callers' tests
+    can replace it.
+    """
+    authorization = request.headers.get("authorization")
+    if authorization is not None:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            raise HTTPException(status_code=401, detail={"code": "identity_required"}, headers=NO_STORE)
+        user_id = verify(token.strip())
+        return user_identity_hash(secret, user_id), user_id
+    guest = verify_guest_token(secret, request.headers.get("x-chartsense-guest", ""))
+    if guest is None:
+        raise HTTPException(status_code=401, detail={"code": "identity_required"}, headers=NO_STORE)
+    return guest_identity_hash(secret, guest), None
 
 
 def client_ip(request: Request) -> str:

@@ -9,17 +9,25 @@ from functools import partial
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
+from uuid import UUID
+
+from fastapi import HTTPException
 
 import httpx
 from fastapi.testclient import TestClient
 
+from backend import sarita_store
 from backend.app import app
+from backend.guest import issue_guest_token
 from backend.recommend import (
     CONCEPT_LESSON, LESSON_IDS, PROFICIENCY, CONFIDENCE, RecommendRequest, generate_recommendation,
     safe_text, validate_recommendation,
 )
 
 TEST_KEY = "offline-test-credential"
+GUEST_SECRET = "test-only-guest-secret-0123456789abcdef"
+CONF = {"CHARTSENSE_GUEST_SECRET": GUEST_SECRET}
+LEARNER = UUID("11111111-2222-3333-4444-555555555555")
 CATALOG = json.loads((Path(__file__).resolve().parents[2] / "docs" / "catalog.json").read_text())
 
 
@@ -92,8 +100,12 @@ class RecommendRouteTests(TestCase):
         self.body = {"turns": [{"role": "learner", "text": "What is a floor on a chart? My name is Ravi."},
                                {"role": "sarita", "text": "A floor is where buyers stepped in before."}],
                      "language": "en-IN", "lesson_context": None}
+        self.store = sarita_store.InMemorySaritaStore()
+        sarita_store.set_store(self.store)
+        self.addCleanup(sarita_store.set_store, None)
+        self.headers = {"X-ChartSense-Guest": issue_guest_token(GUEST_SECRET.encode())[0]}
 
-    def post(self, handler):
+    def post(self, handler, headers=None, conf=None):
         calls = []
 
         def record(request):
@@ -101,8 +113,47 @@ class RecommendRouteTests(TestCase):
             return handler(request, len(calls))
         generate = partial(generate_recommendation, transport=httpx.MockTransport(record))
         with patch("backend.recommend.generate_recommendation", side_effect=generate), \
+                patch("backend.recommend.settings", return_value=CONF if conf is None else conf), \
                 patch.dict(os.environ, {"SARVAM_API_KEY": TEST_KEY}):
-            return self.client.post("/api/sarita/recommend", json=self.body), calls
+            return self.client.post("/api/sarita/recommend", json=self.body,
+                                    headers=self.headers if headers is None else headers), calls
+
+    def ok(self, r, n):
+        return httpx.Response(200, json=completion(json.dumps(GOOD)))
+
+    def test_requires_guest_token_or_verified_sign_in(self):
+        for headers in ({}, {"X-ChartSense-Guest": "g1.forged.9999999999.sig"}, {"Authorization": "Basic x"}):
+            response, calls = self.post(self.ok, headers=headers)
+            self.assertEqual((response.status_code, response.json()["detail"]["code"]), (401, "identity_required"))
+            self.assertEqual(calls, [])
+
+        def reject(token):
+            raise HTTPException(status_code=401, detail="A valid sign-in is required.")
+        with patch("backend.recommend.verify_access_token", side_effect=reject):
+            response, calls = self.post(self.ok, headers={"Authorization": "Bearer bad", **self.headers})
+        self.assertEqual((response.status_code, calls), (401, []))
+        with patch("backend.recommend.verify_access_token", return_value=LEARNER) as verify:
+            response, _ = self.post(self.ok, headers={"Authorization": "Bearer good"})
+        self.assertEqual(response.status_code, 200)
+        verify.assert_called_once_with("good")
+
+    def test_per_identity_daily_limit(self):
+        conf = {**CONF, "SARITA_RECOMMEND_PER_IDENTITY_PER_DAY": "2"}
+        statuses = [self.post(self.ok, conf=conf)[0].status_code for _ in range(2)]
+        limited, calls = self.post(self.ok, conf=conf)
+        self.assertEqual(statuses, [200, 200])
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(limited.json()["code"], "recommend_limit")
+        self.assertGreater(int(limited.headers["retry-after"]), 0)
+        self.assertEqual(calls, [])
+        other = {"X-ChartSense-Guest": issue_guest_token(GUEST_SECRET.encode())[0]}
+        self.assertEqual(self.post(self.ok, headers=other, conf=conf)[0].status_code, 200)
+
+    def test_default_limit_is_30_and_missing_secret_is_503(self):
+        from backend.recommend import recommend_limit
+        self.assertEqual(recommend_limit({}), 30)
+        response, calls = self.post(self.ok, conf={})
+        self.assertEqual((response.status_code, response.json()["detail"]["code"]), (503, "recommend_not_configured"))
 
     def test_valid_json_first_time(self):
         response, calls = self.post(lambda r, n: httpx.Response(200, json=completion(json.dumps(GOOD))))

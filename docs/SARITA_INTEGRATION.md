@@ -78,7 +78,10 @@ These points were verified in the SDK 0.0.42 source.
 - **Model call:** `sarvam-105b-conversations` with `reasoning_effort=None`, as in `sarvam_provider.py`, so the reasoning model does not spend the budget and return `content=None`. It requests `response_format={"type":"json_object"}`, gets one retry on invalid JSON, then falls back to a null, low-confidence recommendation.
 - **Weak conversations:** when no chart concept was discussed, confidence is capped at `low`.
 - **Privacy:** turns are never logged, stored or echoed in errors.
-- **Open issue:** the route has no identity or rate limit. Each call costs Sarvam credits. Agent 0 should decide whether to require the guest token (see the agent record).
+- **Identity and limit** (accepted by Agent 0):
+  - The route requires a valid `X-ChartSense-Guest` token or a verified `Authorization: Bearer` token; otherwise `401 {"code":"identity_required"}`. An invalid bearer token is never downgraded to a guest.
+  - Calls are counted per identity per UTC day through `store.consume_recommendation`, before Sarvam is called. The limit is `SARITA_RECOMMEND_PER_IDENTITY_PER_DAY` (default 30). Over the limit: `429 {"code":"recommend_limit","retry_after_seconds":n}` with a `Retry-After` header.
+  - Without `CHARTSENSE_GUEST_SECRET` the route returns `503 {"code":"recommend_not_configured"}`.
 
 ## Signed call-ended webhook
 

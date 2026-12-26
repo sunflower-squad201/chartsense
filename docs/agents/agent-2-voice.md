@@ -64,6 +64,23 @@ These come from the SDK source and the Sarvam docs. URLs are in `docs/SARITA_INT
 - **Webhook confidence:** output variables carry no confidence, so the webhook sets `medium` when a lesson is named and `low` otherwise.
 - **`/recommend` caps confidence at `low` when no concept was discussed.** The model still tends to suggest `first` for a bare greeting (see live evidence), and the prompt now asks for null in that case.
 
+## Follow-up (Agent 0 accepted contract changes 1–6)
+
+- `/api/sarita/recommend` now requires a guest token or a verified bearer token, otherwise 401.
+- It is rate-limited per identity per UTC day through the store: `SARITA_RECOMMEND_PER_IDENTITY_PER_DAY` (default 30), 429 `{"code":"recommend_limit"}`.
+- The webhook parser accepts `briefing_delivered` as the Enum strings `"true"`/`"false"` (any case) or a JSON boolean. Anything else becomes null.
+- Identity resolution moved to `guest.resolve_identity`, shared by the voice and recommend routes.
+
+**New `SaritaStore` method for Agent 3 to mirror in SQL:**
+
+```python
+def consume_recommendation(self, identity_hash: str, per_identity_limit: int, day: date) -> bool:
+    """Atomically count this identity's /recommend calls for `day` (UTC) and record one more.
+    True when the call is allowed (and now counted); False at the limit (nothing recorded)."""
+```
+
+It needs one counter per `(identity_hash, day)`, either a row per call or an upsert with a count. Retention: 30 days, like `voice_sessions`. It stores hashes only.
+
 ## Tests
 
 Command:
@@ -75,7 +92,8 @@ Command:
 Results:
 
 - Baseline on `c499a5e`: 69 tests, OK (per the brief).
-- After this work: **Ran 102 tests, OK**. That is 33 new: test_recommend 13, test_guest 4, test_sarita_voice 9, test_sarita_webhook 7. The existing test_sarita_calls tests were updated for the store and the 4.4 shape.
+- After the follow-up commit: **Ran 106 tests, OK** (4 more: recommend identity, limit, default/503, and briefing_delivered parsing).
+- After the first commits: **Ran 102 tests, OK**. That is 33 new: test_recommend 13, test_guest 4, test_sarita_voice 9, test_sarita_webhook 7. The existing test_sarita_calls tests were updated for the store and the 4.4 shape.
 - All voice-issuance tests are **contract-tested** with `httpx.MockTransport`.
 
 ## Live evidence (`/recommend`, 2026-12-26)
@@ -101,7 +119,7 @@ Calls went through `generate_recommendation` with `sarvam-105b-conversations` an
 2. **Section 6.** The reference field is very likely not in the webhook payload, and the webhook may not fire for web sessions at all. Plan the fallback (Analytics API lookup by `interaction_id`, or the on-end hook) as a separate reviewed item.
 3. **Section 8.** The frontend must set `user_identifier: "chartsense-web"` with type `custom`, and must not set `initial_bot_message` or `initial_state_name`.
 4. **Section 3.** `briefing_delivered` is an Enum `true`/`false`, not a boolean type.
-5. **Section 4.3.** Consider requiring `X-ChartSense-Guest` and a per-identity rate limit on `/recommend`, because it spends Sarvam credits and is currently unauthenticated.
+5. **Section 4.3.** Require an identity and a per-identity limit on `/recommend`. *Accepted and implemented in the follow-up commit.*
 6. **Store protocol.** Add an optional `durable: bool` attribute. Consider adding `release_voice_session`.
 
 ## Owner decisions needed

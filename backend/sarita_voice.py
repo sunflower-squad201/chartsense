@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse
 
 from . import sarita_store
 from .auth import verify_access_token
-from .guest import guest_identity_hash, guest_secret, reference_hash, user_identity_hash, verify_guest_token
+from .guest import guest_secret, reference_hash, resolve_identity
 from .sarita_calls import IDENTIFIER, agent_id, configured_value, settings
 
 PROVIDER_BASE = "https://apps.sarvam.ai/api/app-runtime/"
@@ -84,18 +84,7 @@ def seconds_until_next_utc_day(now: Optional[datetime] = None) -> int:
 
 
 def _identity(request: Request, voice: VoiceConfig) -> Tuple[str, Optional[UUID]]:
-    """(identity hash, signed-in learner ID). A present but invalid bearer is a 401."""
-    authorization = request.headers.get("authorization")
-    if authorization is not None:
-        scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token:
-            raise HTTPException(status_code=401, detail={"code": "identity_required"}, headers=NO_STORE)
-        user_id = verify_access_token(token.strip())
-        return user_identity_hash(voice.secret, user_id), user_id
-    guest = verify_guest_token(voice.secret, request.headers.get("x-chartsense-guest", ""))
-    if guest is None:
-        raise HTTPException(status_code=401, detail={"code": "identity_required"}, headers=NO_STORE)
-    return guest_identity_hash(voice.secret, guest), None
+    return resolve_identity(request, voice.secret, verify_access_token)
 
 
 def provider_transport() -> Optional[httpx.BaseTransport]:

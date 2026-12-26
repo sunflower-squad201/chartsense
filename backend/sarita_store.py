@@ -45,6 +45,12 @@ class SaritaStore(Protocol):
 
     def linked_learner_for_reference(self, reference_hash: str) -> Optional[uuid.UUID]: ...
 
+    def consume_recommendation(self, identity_hash: str, per_identity_limit: int, day: date) -> bool:
+        """Atomically count this identity's /recommend calls for `day` (UTC) and record one more.
+
+        True when the call is allowed (and now counted); False at the limit (nothing recorded).
+        """
+
     def claim_webhook(self, dedup_hash: str) -> bool:
         """Insert the dedup row; True when this delivery is new (ON CONFLICT DO NOTHING)."""
 
@@ -76,6 +82,7 @@ class InMemorySaritaStore:
         self.voice: Dict[str, _VoiceRow] = {}
         self.webhooks: Set[str] = set()
         self.summaries: List[dict] = []
+        self.recommendations: Dict[tuple, int] = {}
         # Stand-in for learner_profiles.cloud_history_opt_in in tests and local runs.
         self.opted_in: Set[uuid.UUID] = set()
 
@@ -116,6 +123,14 @@ class InMemorySaritaStore:
                 if row.reference_hash == reference_hash:
                     return row.learner_id
         return None
+
+    def consume_recommendation(self, identity_hash, per_identity_limit, day):
+        with self._lock:
+            used = self.recommendations.get((identity_hash, day), 0)
+            if used >= per_identity_limit:
+                return False
+            self.recommendations[(identity_hash, day)] = used + 1
+            return True
 
     def claim_webhook(self, dedup_hash):
         with self._lock:

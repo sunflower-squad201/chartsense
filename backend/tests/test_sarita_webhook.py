@@ -49,6 +49,13 @@ class WebhookValidatorTests(TestCase):
         self.assertNotIn("98765", result.call_summary)
         self.assertIsNone(result.web_reference)  # linking disabled by default
 
+    def test_briefing_delivered_accepts_enum_strings_and_booleans(self):
+        for value, expected in (("true", True), ("FALSE", False), (True, True), (False, False),
+                                ("yes", None), (1, None)):
+            raw = web_payload(output_agent_variables={**VARS, "briefing_delivered": value})
+            result = parse_inbound_result(raw, expected_agent=TEST_AGENT_ID, expected_deployment=DEPLOYMENT)
+            self.assertIs(result.briefing_delivered, expected)
+
     def test_none_and_unknown_lessons_are_null(self):
         for value in ("none", "trade-signals"):
             raw = web_payload(output_agent_variables={**VARS, "recommended_lesson": value})

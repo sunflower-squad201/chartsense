@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .analytics_store import router as analytics_router
 from .auth import router as auth_router
 from .progress import router as progress_router
 from .market_api import router as market_router
@@ -19,6 +20,7 @@ app.include_router(market_router)
 app.include_router(sarita_router)
 app.include_router(auth_router)
 app.include_router(progress_router)
+app.include_router(analytics_router)
 
 PROVIDER_HTTP_STATUS = {
     "not_configured": 503,

@@ -4,7 +4,7 @@ Everything ChartSense needs from you, in order. Secrets go only into the root `.
 
 Legend: **[now]** can be done today · **[after deploy]** needs the public URL · **[agent]** we do it once you finish the step before.
 
-Values marked "location unverified" are being checked against Sarvam's documentation by the voice agent; this file is updated when that check finishes.
+Dashboard locations were checked against Sarvam's documentation on 2026-12-26 (sources in `docs/sarita/DASHBOARD_VALUES.md`). "Unverified" means the documentation does not say.
 
 ## 1. Sarvam (Voice Agents dashboard) [now]
 
@@ -13,19 +13,19 @@ Open the Sarvam dashboard (<https://dashboard.sarvam.ai>) and go to **Voice Agen
 | Value | Where to get it | Where to put it |
 |---|---|---|
 | `SARITA_AGENT_ID` | Already set: `Trading-Bud-4013cd7f-1a6b` | root `.env` (done) |
-| `SARITA_ORG_ID` | The organisation ID. It appears in the agent's URL in the address bar (`.../orgs/<org id>/workspaces/<workspace id>/...`) and in the agent's **Deploy with Code** snippet. Location unverified | root `.env`, Vercel |
-| `SARITA_WORKSPACE_ID` | Same URL / Deploy with Code snippet, after `workspaces/`. Location unverified | root `.env`, Vercel |
-| `SARITA_APP_VERSION` | The agent's version history: the number of the **committed** (published) version you want the website to use, not a draft. Location unverified | root `.env`, Vercel |
-| `SARITA_VOICE_AGENTS_API_KEY` | The workspace API key used by Voice Agents (workspace settings → API keys). This is **not** the same key as `SARVAM_API_KEY` used for chat and translation. Create a dedicated key named "ChartSense website" so it can be revoked on its own | root `.env`, Vercel. **Never** in any `VITE_` variable |
-| `VITE_SARITA_PHONE` | The phone number assigned to Sarita's inbound deployment, with country code, for example `+91 80 1234 5678` | `frontend/.env`, Vercel. It is public by design |
-| `SARITA_DEPLOYMENT_ID` | Sarita's **inbound** deployment (Deployments list → the phone deployment → its ID) | root `.env`, Vercel |
+| `SARITA_ORG_ID` | Unverified: the docs do not say. Try the address bar while the agent is open (`.../orgs/<org id>/workspaces/<workspace id>/...`) or the agent's **Deploy with Code** snippet; otherwise ask Sarvam support | root `.env`, Vercel |
+| `SARITA_WORKSPACE_ID` | Unverified, same places as the org ID (after `workspaces/`) | root `.env`, Vercel |
+| `SARITA_APP_VERSION` | The agent's **version selector**: the number of a **committed** version, not a draft | root `.env`, Vercel |
+| `SARITA_VOICE_AGENTS_API_KEY` | Voice Agents **Settings → API Key**. This is **not** the same key as `SARVAM_API_KEY` used for chat and translation. Create a dedicated key named "ChartSense website" so it can be revoked on its own | root `.env`, Vercel. **Never** in any `VITE_` variable |
+| `VITE_SARITA_PHONE` | **Deploy → Phone Numbers**: the number assigned to Sarita's inbound deployment, with country code, for example `+91 80 1234 5678` | `frontend/.env`, Vercel. It is public by design |
+| `SARITA_DEPLOYMENT_ID` | **Deploy → Inbounds →** Sarita's deployment **→ Deployment details** | root `.env`, Vercel |
 | `SARITA_WEBHOOK_SECRET` | [after deploy] Settings → **Webhooks** → create a saved webhook with URL `https://<your domain>/api/webhooks/sarvam/call-ended`. Copy the signing secret when it is shown (it starts with `whsec_` and is shown once). Then open the inbound deployment and select that saved webhook | root `.env`, Vercel |
 
 Also in Sarvam:
 
 1. **Spending and usage limits**: set a monthly spending cap and per-day call or minute limits for the workspace (Billing / Usage). The app's own limits (3 voice sessions per browser or account per day, 8 minutes each, 100 per day overall) are not a substitute.
-2. **Maximum call duration**: if the agent or deployment has a maximum call length setting, set it to **8 minutes**. Tell us whether the setting exists; it decides whether the 8-minute limit is enforced by Sarvam or only by the app.
-3. **Languages**: confirm which languages are enabled on the agent. The website offers all 23; the agent must allow each one we pass as the starting language.
+2. **Maximum call duration**: in the agent's **Settings**, set the maximum call duration (up to 60 minutes allowed) to **8 minutes**. This makes Sarvam enforce the limit, not only the app.
+3. **Languages**: Sarvam voice supports 12 languages (English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, Assamese). Enable all 12 on the agent. Text lessons keep all 23.
 4. **Web interaction**: confirm the agent may be used from the web SDK (not only telephony).
 5. **Output variables and prompt** [agent, then you]: review `docs/sarita/AGENT_CONFIG.md` when the voice agent delivers it, then paste the variables and prompt into the agent and commit a new version. Send us the new version number (`SARITA_APP_VERSION`).
 6. Send us Sarita's current system prompt, voice settings and knowledge base sources (titles or links are enough; no private documents in the repository).

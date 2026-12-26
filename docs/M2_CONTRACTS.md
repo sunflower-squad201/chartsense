@@ -80,10 +80,19 @@ Configured on the deployed agent by the owner after review of `docs/sarita/AGENT
 | `learner_proficiency` | string | `new`, `beginner`, `developing`, `unknown` |
 | `recommended_lesson` | string | A lesson ID from section 1, or `none` |
 | `practice_concepts` | string | Comma-separated concept IDs, at most 3, or empty |
-| `briefing_delivered` | boolean | Existing variable: true when Sarita explained what ChartSense is and how to start a lesson |
+| `briefing_delivered` | Enum `true` / `false` | Existing variable: true when Sarita explained what ChartSense is and how to start a lesson. Sarvam output variables are String or Enum only, so the parser accepts the strings and a JSON boolean |
 | `call_summary` | string | At most 300 characters, the learning content only, written about "the learner" with no names, numbers, places or quotes. Stored only with consent (section 6) |
 
 The existing parser in `backend/sarita_calls.py` reads `topics_discussed` and `briefing_delivered` with free-text topic mapping. It moves to the shared validator; the old free-text aliases stay accepted for compatibility.
+
+## 3a. Changes after Agent 2's audit (2026-12-26, accepted by Agent 0)
+
+1. **Voice languages: 12, not 23.** Sarvam Voice Agents support English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu and Assamese. The frontend maps language codes to the SDK's `initial_language_name`. For the other 11 interface languages, voice starts without a language and the UI says so; text lessons stay in all 23.
+2. **Browser-call linking is off.** Sarvam documents the call-ended webhook for inbound deployments and campaigns only, and no payload field is documented to carry the SDK `reference_id`. The in-app `/recommend` result is the handoff. Candidate fallbacks for later: the Analytics API by `interaction_id`, or the agent's on-end hook.
+3. The browser sends `user_identifier: "chartsense-web"`, `user_identifier_type: "custom"`; the server substitutes the hashed identity. The browser never sets `initial_bot_message` or `initial_state_name`.
+4. `/api/sarita/recommend` requires the guest token or a verified sign-in, with a per-identity daily limit (`SARITA_RECOMMEND_PER_IDENTITY_PER_DAY`, default 30).
+5. The store has `durable` (voice issuance refuses an in-memory store in production) and `release_voice_session` (a provider failure after reservation still counts against the limit, because a timeout may already have opened a billable session).
+6. Provider-side maximum call duration exists (agent Settings, up to 60 minutes); the owner sets it to 8 minutes. Until then only the browser-side limit applies.
 
 ## 4. HTTP routes
 

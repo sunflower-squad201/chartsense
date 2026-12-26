@@ -38,12 +38,12 @@ class AnalyticsStoreTests(LearnerAppMixin, unittest.TestCase):
         self.assertEqual(set(EVENTS), SEED_NAMES)
 
     def test_valid_batch_is_stored_anonymously(self):
-        response = self.post([event(lesson_id="waiting", source="sarita_voice"), event("ai_latency", kind="speak", ms=820, ok=True)])
+        response = self.post([event(lesson_id="waiting", source="sarita_voice"), event("ai_latency", provider="recommend", ms=820, outcome="ok")])
         self.assertEqual(response.status_code, 202, response.text)
         self.assertEqual(response.json(), {"accepted": 2})
         rows = self.rows()
         self.assertEqual({r.name for r in rows}, {"lesson_started", "ai_latency"})
-        self.assertEqual(next(r for r in rows if r.name == "ai_latency").props, {"kind": "speak", "ms": 820, "ok": True})
+        self.assertEqual(next(r for r in rows if r.name == "ai_latency").props, {"provider": "recommend", "ms": 820, "outcome": "ok"})
         self.assertNotIn("learner_id", AnalyticsEvent.__table__.columns)
 
     def test_no_sign_in_needed_and_token_not_used(self):

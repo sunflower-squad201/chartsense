@@ -1,12 +1,12 @@
 """Analytics allowlist: the only event names and props `POST /api/events` accepts.
 
-PROVISIONAL. Agent 4 owns the taxonomy in docs/ANALYTICS.md. This file is meant
-to be edited by hand to match it: add or remove an entry in EVENTS, nothing else
-changes. Every prop is optional; an unknown event name or prop rejects the request.
+Mirrors docs/ANALYTICS.md (the source of truth, Agent 4). Edit by hand to match
+it: add or remove an entry in EVENTS, nothing else changes. Every prop is optional; an unknown event name or prop rejects the request.
 
 Prop values are deliberately not free text: enums, bounded integers or booleans
 only, so no transcript, name, phone number or other personal data can arrive here.
 """
+import re
 from typing import Dict, Tuple, Union
 
 from . import catalog
@@ -15,10 +15,13 @@ from .sarvam_language import LANGUAGES
 
 
 class Enum:
-    def __init__(self, *values: str):
+    def __init__(self, *values: str, nullable: bool = False):
         self.values = frozenset(values)
+        self.nullable = nullable
 
     def accepts(self, value: object) -> bool:
+        if value is None:
+            return self.nullable
         return isinstance(value, str) and value in self.values
 
 
@@ -35,34 +38,45 @@ class Bool:
         return isinstance(value, bool)
 
 
-Spec = Union[Enum, Int, Bool]
+class Uuid:
+    PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+
+    def accepts(self, value: object) -> bool:
+        return isinstance(value, str) and bool(self.PATTERN.fullmatch(value))
+
+
+Spec = Union[Enum, Int, Bool, Uuid]
 
 LESSON = Enum(*catalog.LESSON_IDS)
-LESSON_OR_NONE = Enum(*catalog.LESSON_IDS, "none")
 LANGUAGE = Enum(*LANGUAGES)
-SCREEN = Enum("home", "lesson", "market", "lesson_list", "settings")
 SOURCE = Enum(*SESSION_SOURCES)
+CALL_FROM = Enum("home", "chat", "first-visit", "lesson", "market")
+REC_SOURCE = Enum("sarita_voice", "sarita_phone", "text")
 
 EVENTS: Dict[str, Dict[str, Spec]] = {
-    "app_opened": {"screen": SCREEN, "language": LANGUAGE, "signed_in": Bool()},
-    "onboarding_completed": {"language": LANGUAGE, "experience": Enum("new", "beginner", "developing")},
-    "lesson_started": {"lesson_id": LESSON, "source": SOURCE},
-    "lesson_completed": {"lesson_id": LESSON, "source": SOURCE},
-    "practice_attempted": {"lesson_id": LESSON, "assessment": Enum(*catalog.ASSESSMENT), "hints_used": Int(0, 20)},
-    "hint_requested": {"lesson_id": LESSON, "hint_number": Int(1, 10)},
-    "sarita_voice_started": {"language": LANGUAGE, "screen": SCREEN, "language_chosen_by_hand": Bool()},
-    "sarita_voice_ended": {"duration_seconds": Int(0, 3600), "ended_by": Enum("learner", "time_limit", "agent", "provider")},
-    "sarita_voice_failed": {"reason": Enum(
-        "voice_limit_identity", "voice_limit_global", "mic_blocked", "voice_provider_error",
-        "voice_not_configured", "network")},
-    "lesson_recommended": {"lesson_id": LESSON_OR_NONE, "confidence": Enum(*catalog.CONFIDENCE),
-                           "source": Enum("sarita_voice", "sarita_phone", "instructor")},
-    "recommended_lesson_opened": {"lesson_id": LESSON},
-    "progress_saved": {"lessons_count": Int(0, len(catalog.LESSON_IDS))},
-    "sarita_call_options_opened": {"screen": SCREEN},
-    "sarita_phone_dialer_opened": {"screen": SCREEN},
-    "ai_latency": {"kind": Enum("instructor", "translate", "speak", "transcribe", "recommend", "voice_connect"),
-                   "ms": Int(0, 120_000), "ok": Bool()},
+    "app_opened": {"returning": Bool(), "ui_language": LANGUAGE},
+    "onboarding_completed": {"choice": Enum("start", "lessons", "ask", "market", "home")},
+    "lesson_started": {"lesson_id": LESSON, "session_id": Uuid(), "source": SOURCE, "recommended": Bool()},
+    "lesson_completed": {"lesson_id": LESSON, "session_id": Uuid(), "duration_s": Int(0, 7200), "hints_used": Int(0, 50)},
+    "practice_attempted": {"lesson_id": LESSON, "session_id": Uuid(), "attempt_number": Int(1, 100),
+                           "assessment": Enum(*catalog.ASSESSMENT), "hints_used": Int(0, 50)},
+    "hint_requested": {"lesson_id": LESSON, "session_id": Uuid(), "phase": Enum("mark", "decide", "other")},
+    "sarita_voice_started": {"voice_session_id": Uuid(), "from": Enum("home", "lesson", "market"),
+                             "language_mode": Enum("auto", "manual"), "language": Enum(*LANGUAGES, nullable=True)},
+    "sarita_voice_ended": {"voice_session_id": Uuid(), "duration_s": Int(0, 3600),
+                           "ended_by": Enum("learner", "agent", "time_limit", "error", "network"),
+                           "interruptions": Int(0, 200)},
+    "sarita_voice_failed": {"voice_session_id": Uuid(), "stage": Enum("session", "microphone", "connect", "mid_call"),
+                            "code": Enum("voice_limit_identity", "voice_limit_global", "mic_blocked",
+                                         "voice_provider_error", "voice_not_configured", "network", "unknown")},
+    "lesson_recommended": {"recommendation_source": REC_SOURCE, "lesson_id": Enum(*catalog.LESSON_IDS, nullable=True),
+                           "confidence": Enum(*catalog.CONFIDENCE), "detected_language": Enum(*LANGUAGES, nullable=True)},
+    "recommended_lesson_opened": {"recommendation_source": REC_SOURCE, "lesson_id": LESSON},
+    "progress_saved": {"trigger": Enum("sign_in", "manual", "auto"), "lessons_done": Int(0, len(catalog.LESSON_IDS))},
+    "sarita_call_options_opened": {"from": CALL_FROM, "how": Enum("phone", "code")},
+    "sarita_phone_dialer_opened": {"from": CALL_FROM},
+    "ai_latency": {"provider": Enum("instructor", "recommend", "translate", "voice_issue"), "ms": Int(0, 120_000),
+                   "outcome": Enum("ok", "error", "timeout"), "fallback_used": Bool()},
 }
 SCHEMA_VERSIONS: Tuple[int, ...] = (1,)
 

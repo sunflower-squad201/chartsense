@@ -14,6 +14,8 @@ interface State extends Record<Num, number> { one: boolean; zone: Zone | null; d
 
 export interface FirstVisitOptions {
   text(line: Line): string;
+  /** English shown under the translated line, or '' for none. */
+  english?(line: Line): string;
   /** Says a line and settles when she has finished. With the voice off it settles at once. */
   speak(line: Line): Promise<unknown>;
   hush(): void;
@@ -92,7 +94,7 @@ let queued=0;const draw=()=>{queued||=requestAnimationFrame(()=>{queued=0;paint(
 
 /* ---- Time: every wait belongs to a run, and jumping to another part ends the old run. ---- */
 let run=0,wake:(()=>void)|null=null,now:Line|null=null,before:Line|null=null,held=false,ended=false;
-const T=(p:Line)=>opts.text(p);
+const T=(p:Line)=>opts.text(p);const E=(p:Line|null)=>p&&opts.english?opts.english(p):'';const en=(p:Line|null)=>{const e=document.getElementById('line-en');if(e)e.textContent=E(p)};
 const alive=(r:number)=>{if(r!==run)throw 0};
 const outQ=(k:number)=>1-(1-k)**4,io=(k:number)=>k<.5?4*k**3:1-(-2*k+2)**3/2;
 function tween(to:Partial<Record<Num,number>>,ms:number,ease=io){const r=run,keys=Object.keys(to) as Num[],from=Object.fromEntries(keys.map(k=>[k,S[k]])) as Record<Num,number>;if(calm)ms=1;
@@ -102,7 +104,7 @@ let talking=0,turn=0;/* She is never cut off by the next line, only by the learn
 function talk(p:Line){const id=++turn;talking=id;opts.speak(p).catch(()=>{}).then(()=>{if(talking===id)talking=0})}
 const quiet=()=>{talking=0;opts.hush()};
 const pause=(ms:number)=>{const r=run;return new Promise<void>((ok,no)=>{let t=setTimeout(done,ms);function done(){clearTimeout(t);if(r!==run){no(0);return}if(held||talking){t=setTimeout(done,120);return}wake=null;ok()}wake=()=>{quiet();done()}})};
-function show(p:Line,big?:boolean){before=now;now=p;$('prev').textContent=before&&!big?T(before):'';const l=$('line');l.textContent=T(p);l.className=big?'big':'';void l.offsetWidth;l.classList.add('in');if(!held)talk(p)}
+function show(p:Line,big?:boolean){before=now;now=p;$('prev').textContent=before&&!big?T(before):'';const l=$('line');l.textContent=T(p);en(p);l.className=big?'big':'';void l.offsetWidth;l.classList.add('in');if(!held)talk(p)}
 async function say(p:Line,big?:boolean){show(p,big);await pause(1300+T(p).length*48)}
 let buttons:Line[]=[];
 function act(list:[Line,()=>void,boolean?][]){buttons=list.map(x=>x[0]);$('act').replaceChildren(...list.map(([p,fn,quiet])=>{const b=document.createElement('button');b.className=quiet?'second':'main';b.textContent=T(p);b.onclick=fn;return b}))}
@@ -228,7 +230,7 @@ addEventListener('keydown',onEsc);
  b.onkeydown=e=>{const k={ArrowUp:.5,ArrowDown:-.5}[e.key];if(k){e.preventDefault();stopTo(S.stop!+k)}}}
 $('words').onclick=()=>wake&&wake();
 function words(){
-  if(now){$('line').textContent=T(now);$('prev').textContent=before&&!$('line').classList.contains('big')?T(before):''}
+  if(now){$('line').textContent=T(now);en(now);$('prev').textContent=before&&!$('line').classList.contains('big')?T(before):''}
   $('act').querySelectorAll('button').forEach((b,i)=>{b.textContent=T(buttons[i])});steps(at);draw()}
 const ro=new ResizeObserver(draw);ro.observe(stage);
 

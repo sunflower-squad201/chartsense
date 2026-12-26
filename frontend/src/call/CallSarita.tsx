@@ -90,12 +90,12 @@ function CallDialog({ from, about, onPhone, nextStep, lesson, voice, maxSeconds,
           endRef={endVoice} onTalking={setTalking}
           onOpened={close} onTypeInstead={() => { close(); focusTextInstructor(); }} />}
         {phone && !talking && (voice
-          ? <details className="call-phone"><summary>{handset}<span>{t('Call on your phone')}</span></summary><PhoneOption from={from} about={about} onPhone={onPhone} /></details>
+          // Open while browser voice is only a preview, so the real option (the phone) is visible at once.
+          ? <details className="call-phone" open={voice !== 'live'}><summary>{handset}<span>{t('Call on your phone')}</span></summary><PhoneOption from={from} about={about} onPhone={onPhone} /></details>
           : <>
             <h3 className="call-sub">{t('Call on your phone')}</h3>
             <PhoneOption from={from} about={about} onPhone={onPhone} />
             <div className="call-actions">
-              {onPhone && <a className="main call-dial" href={phone.href} onClick={() => track({ name: 'sarita_phone_dialer_opened', from })}>{handset}{t('Open phone dialler')}</a>}
               {nextStep ? (
                 <button type="button" className="second" onClick={() => { continueToLesson.current = true; close(); }}>
                   {t('Continue with:')} {t(nextStep.label)}
@@ -127,7 +127,7 @@ function VoicePart({ mode, screen, lesson, maxSeconds, endRef, onTalking, onOpen
 }
 
 /** The existing phone route: dial on a phone, scan a code elsewhere. Never linked to an account. */
-function PhoneOption({ from, about, onPhone }: Pick<Props, 'from' | 'about'> & { onPhone: boolean }) {
+export function PhoneOption({ from, about, onPhone }: Pick<Props, 'from' | 'about'> & { onPhone: boolean }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
   useEffect(() => { if (!copied) return; const x = setTimeout(() => setCopied(''), 2500); return () => clearTimeout(x); }, [copied]);
@@ -144,7 +144,9 @@ function PhoneOption({ from, about, onPhone }: Pick<Props, 'from' | 'about'> & {
   }
   return (
     <div className="call-phone-body">
-      <p>{t(onPhone ? 'Open your phone dialler to speak with Sarita. Come back here when you are ready.' : "Point your phone's camera at this code, then tap the number that appears.")}</p>
+      <p>{t(onPhone ? 'Tap to open your phone dialler with Sarita\'s number filled in. Come back here when you are ready.' : "Point your phone's camera at this code, then tap the number that appears.")}</p>
+      {/* On a phone the dialler opens with the number already typed: tel: links never place the call by themselves. */}
+      {onPhone && <a className="main call-dial" href={phone!.href} onClick={dial}>{handset}{t('Call Sarita')}</a>}
       {/* Always dark on white, whatever the look: cameras need it. */}
       {!onPhone && <svg className="call-code" viewBox={`0 0 ${code.size} ${code.size}`} role="img" aria-label={`${t('Code that calls')} ${phone!.shown}`} shapeRendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d={code.d} fill="#000" /></svg>}
       <div className="call-number">

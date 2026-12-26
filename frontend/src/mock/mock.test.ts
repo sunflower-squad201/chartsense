@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMockApi } from '../api/mockApi';
 import { reversalEndings, reversalHistory } from './series';
+import { toHindi } from './hindi';
 import { turnsNear } from './coach';
 import { timeframes, toBars } from '../chart/timeframes';
 
@@ -91,5 +92,15 @@ describe('timeframes', () => {
     const week = timeframes.find((t) => t.id === '1W')!;
     const shown = [...reversalHistory, ...reversalEndings.held.slice(0, 3)];
     expect(toBars(shown, week).at(-1)!.close).toBe(shown.at(-1)!.close);
+  });
+});
+
+describe('hand-written Hindi is all or nothing', () => {
+  it('never returns a line that is half Hindi and half English', () => {
+    const line = 'This is a price. Each bar is one day. Watch it climb to here, then turn down.';
+    expect(toHindi(line)).toBe(line);
+  });
+  it('joins sentences when every one has a checked translation', () => {
+    expect(toHindi('This is a price. Each bar is one day.')).toBe('यह एक कीमत है। हर पट्टी एक दिन है।');
   });
 });

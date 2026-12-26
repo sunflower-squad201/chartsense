@@ -263,6 +263,10 @@ button:disabled { cursor: default; }
 .where { font-size: 14px; font-weight: 650; color: var(--soft); margin-bottom: 4px; }
 .where.yours { display: inline-block; background: var(--learner); color: var(--on-learner); padding: 1px 10px; border-radius: 20px; margin-bottom: 5px; }
 .caption { font: 600 22px/1.25 var(--display); text-wrap: pretty; max-width: 32em; }
+/* The English original under translated lesson text, for checking a translation. Quiet, never competes with the line. */
+.english { margin-top: 4px; max-width: 40em; color: var(--soft); font-size: 14px; font-weight: 400; line-height: 1.4; text-wrap: pretty; }
+.english:empty { display: none; }
+#line-en { margin-top: 6px; }
 .result { margin-bottom: 3px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 .row > * { flex: 1 1 auto; }

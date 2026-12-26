@@ -12,14 +12,16 @@ export const markFirstVisitDone = () => { try { localStorage.setItem(KEY, 'done'
 
 /** Use the selected language; offer Roman-script Hinglish separately from Hindi. */
 export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): void }) {
-  const { t, language } = useLanguage();
+  const { t, language, showEnglish } = useLanguage();
   const [preferHinglish, setPreferHinglish] = useState(false);
   const hinglish = language.code === 'hi-IN' && preferHinglish;
   const root = useRef<HTMLElement>(null);
   const visit = useRef<ReturnType<typeof mountFirstVisit> | null>(null);
   const callOpen = useRef(false);
   const text = useRef((line: Line) => line[1]);
+  const english = useRef<(line: Line) => string>(() => '');
   text.current = (line) => firstVisitText(line, language.code, hinglish, t);
+  english.current = (line) => { const shown = firstVisitText(line, language.code, hinglish, t); return showEnglish && language.code !== 'en-IN' && shown !== line[1] ? line[1] : ''; };
   const say = (h: string, e: string) => text.current([h, e]);
   const [voice, setVoice] = useState(voiceOn);
   const [silent, setSilent] = useState(false);
@@ -35,13 +37,13 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
   next.current = onNext;
 
   useEffect(() => {
-    const v = mountFirstVisit(root.current!, { text: (l) => text.current(l), speak: (l) => speak.current(l), hush, onDone: markFirstVisitDone, onNext: () => next.current() });
+    const v = mountFirstVisit(root.current!, { text: (l) => text.current(l), english: (l) => english.current(l), speak: (l) => speak.current(l), hush, onDone: markFirstVisitDone, onNext: () => next.current() });
     visit.current = v;
     const away = () => v.hold(document.hidden || callOpen.current);
     document.addEventListener('visibilitychange', away);
     return () => { document.removeEventListener('visibilitychange', away); v.destroy(); visit.current = null; };
   }, []);
-  useEffect(() => { visit.current?.refresh(); }, [hinglish, language.code, t]);
+  useEffect(() => { visit.current?.refresh(); }, [hinglish, language.code, t, showEnglish]);
   const saying = `${voice}|${hinglish}|${language.code}|${!!spoken(lines.price)}`;
   const said = useRef(saying);
   useEffect(() => { if (said.current !== saying) { said.current = saying; visit.current?.repeat(); } }, [saying]);
@@ -65,7 +67,7 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
         <button className="grip" id="stopGrip" hidden role="slider" aria-label={t('Stop loss price')} aria-valuemin={93} aria-valuemax={103}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5-5 5 5M5 12l5 5 5-5" /></svg></button>
       </div>
       <section className="fv-talk" aria-label="Sarita">
-        <div id="words" title={t('Tap to skip ahead')}><p className="fv-who">Sarita</p><p id="prev" dir="auto" /><p id="line" dir="auto" aria-live="polite" /></div>
+        <div id="words" title={t('Tap to skip ahead')}><p className="fv-who">Sarita</p><p id="prev" dir="auto" /><p id="line" dir="auto" aria-live="polite" /><p id="line-en" className="english" lang="en" dir="ltr" /></div>
         <div id="act" />
       </section>
       <footer className="fv-foot"><span>{say('Banaya hua data. Asli company nahi.', 'Made-up data. Not a real company.')}</span>

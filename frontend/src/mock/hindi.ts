@@ -105,8 +105,16 @@ const one = (s: string): string | undefined => {
   for (const [re, make] of patterns) { const m = s.match(re); if (m) return make(...(m as unknown as string[])); }
   return undefined;
 };
-export const toHindi = (text: string): string =>
-  one(text) ?? text.split(/(?<=[.?!…"])\s+(?=[A-Z"])/).map((s) => one(s) ?? s).join(' ');
+/**
+ * Hand-checked Hindi for a whole line, or the line unchanged. All or nothing: a line where only some
+ * sentences are known used to come back half Hindi, half English, and was then never sent to Sarvam.
+ */
+export const toHindi = (text: string): string => {
+  const whole = one(text);
+  if (whole !== undefined) return whole;
+  const parts = text.split(/(?<=[.?!…"])\s+(?=[A-Z"])/).map((s) => one(s));
+  return parts.length > 1 && parts.every((x) => x !== undefined) ? parts.join(' ') : text;
+};
 
 /** Rough stand-in for language detection: Devanagari, or common Hindi words typed in English letters. */
 export const looksHindi = (text: string) =>

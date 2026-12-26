@@ -6,6 +6,8 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .auth import router as auth_router
+from .progress import router as progress_router
 from .market_api import router as market_router
 from .sarita_routes import router as sarita_router
 from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcribe_audio, translate_texts
@@ -15,6 +17,8 @@ from .sarvam_speech import VOICES, speak
 app = FastAPI(title="ChartSense")
 app.include_router(market_router)
 app.include_router(sarita_router)
+app.include_router(auth_router)
+app.include_router(progress_router)
 
 PROVIDER_HTTP_STATUS = {
     "not_configured": 503,

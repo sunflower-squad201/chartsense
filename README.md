@@ -30,6 +30,10 @@ The Sarvam key lives in the root `.env` (`SARVAM_API_KEY`, see `.env.example`) a
 
 See [Milestone 01 setup](docs/milestone-01.md) for independent verification and [the learning journal](docs/learning-journal.md) for decisions and observed results.
 
+## Optional learner accounts and voice integration
+
+See [database setup](docs/DATABASE.md), [authentication and progress](docs/AUTH_PROGRESS.md), and [Sarita voice integration](docs/SARITA_INTEGRATION.md). Guest learning does not require a database or authentication. Account sync requires a migrated Supabase project and Google Auth configuration; live Sarita calls require the existing deployed agent.
+
 ## Launch the chart workspace
 
 From the repository root, start FastAPI after installing the Python dependencies in the [setup guide](docs/milestone-01.md). Keep it running.

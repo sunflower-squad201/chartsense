@@ -5,7 +5,7 @@ import type { MissionId } from '../api';
 export interface ChatMessage {
   role: 'learner' | 'sense';
   text: string;
-  /** Sense's lesson suggestion for the question before it. */
+  /** Sarita's lesson suggestion for the question before it. */
   missionId?: MissionId;
   reason?: string;
   failed?: boolean;
@@ -22,6 +22,8 @@ function load(): Chat[] {
     return Array.isArray(data) ? data.filter((c): c is Chat => !!c && typeof c.id === 'string' && Array.isArray(c.messages)) : [];
   } catch { return []; }
 }
+
+export const hasChats = () => load().length > 0;
 
 export const titleFrom = (text: string) => { const t = text.trim().replace(/\s+/g, ' '); return t.length > 48 ? `${t.slice(0, 47)}…` : t; };
 

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import httpx
 from fastapi.testclient import TestClient
 
-from backend.app import app
+from backend.app import InstructorContext, app
 from backend.sarvam_provider import generate_reply
 
 
@@ -139,6 +139,13 @@ class ApplicationTests(TestCase):
             response = self.client.post("/instructor", json={"message": "Why does the line matter?", "context": context})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"reply": "It marks where price turned before."})
+
+    def test_context_names_the_timeframe_of_the_candles(self):
+        candle = {"day": 1, "open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5}
+        context = InstructorContext(lesson="Workspace", visible_candles=[candle], timeframe="15 minutes").describe()
+        self.assertIn("15 minutes per candle", context)
+        self.assertNotIn("daily", context)
+        self.assertIn("daily", InstructorContext(lesson="Lesson", visible_candles=[candle]).describe())
 
     def test_invalid_context_is_rejected_before_using_provider(self):
         candle = {"day": 1, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0}

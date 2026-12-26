@@ -1,5 +1,5 @@
 import type { Mission, MissionId, MissionMatch } from '../api/types';
-import { ceilingHistory, previews, reversalHistory } from './series';
+import { breakoutHistory, ceilingHistory, messyHistory, reversalHistory, waitingHistory } from './series';
 
 export const missions: Mission[] = [
   {
@@ -13,19 +13,19 @@ export const missions: Mission[] = [
     preview: { candles: reversalHistory, covered: 15 }, playable: true,
   },
   {
-    id: 'failed-breakout', question: 'The false breakout', topic: 'Failed breakouts',
+    id: 'failed-breakout', question: 'The false breakout', topic: 'When a push through a level does not last',
     practice: 'Tell a push through a level apart from a move that stays through it.',
-    preview: { candles: previews.breakout, covered: 12 }, playable: false,
+    preview: { candles: breakoutHistory, covered: 12 }, playable: true,
   },
   {
-    id: 'insufficient-evidence', question: 'Too messy to call', topic: 'Insufficient evidence',
+    id: 'insufficient-evidence', question: 'Too messy to call', topic: 'When the honest answer is “I can’t tell”',
     practice: 'Look at a messy chart and practise saying what is missing.',
-    preview: { candles: previews.noise, covered: 12 }, playable: false,
+    preview: { candles: messyHistory, covered: 12 }, playable: true,
   },
   {
-    id: 'waiting', question: 'Worth waiting for', topic: 'Learning to wait',
+    id: 'waiting', question: 'Worth waiting for', topic: 'Naming what you need to see first',
     practice: 'Name the one thing you need to see next, then let candles pass until you see it.',
-    preview: { candles: previews.waiting, covered: 12 }, playable: false,
+    preview: { candles: waitingHistory, covered: 12 }, playable: true,
   },
 ];
 

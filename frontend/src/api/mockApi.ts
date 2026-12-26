@@ -25,7 +25,7 @@ const scriptedAnswers = (marks: Mark[]): { words: RegExp; reply: CoachReply }[] 
   { words: /पतली|patli|wick|thin|tail/i, reply: { text: 'The thin line shows how far price travelled that day. The thick part shows where it started and ended.' } },
   { words: /पट्टी|कैंडल|डंडी|patti|bar\b|candle|what am i looking/i, reply: { text: 'Each bar is one day of price. The further right, the newer. The higher up, the more expensive.' } },
   { words: /रेखा|लाइन|लेवल|rekha|line|level|spot|support|resist|ceiling/i, reply: { text: 'The line marks a price where things turned around before. Traders call it a level. It is worth watching, not a guarantee.', marks } },
-  { words: /चोटी|peak|1|2|3|three/i, reply: { text: 'These are the three times price climbed to almost the same spot and turned back.', marks } },
+  { words: /चोटी|peak|1|2|3|three/i, reply: { text: 'The numbers mark the days Sarita is talking about, so you can find them on the chart.', marks } },
   { words: /छिप|आगे|होगा|aage|hoga|hidden|next|future|happen|up|down|predict/i, reply: { text: 'I will not tell you what is hidden. Look at what price did near this spot before, then make your own call.', marks } },
   { words: /कैसे|मदद|करूँ|kaise|madad|do|click|help|stuck|start|how/i, reply: { text: 'Press play and watch. When it says "Your turn", the chart is yours. You can also pause and draw on it any time.' } },
 ];
@@ -69,7 +69,7 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
   /** The last two exchanges, trimmed, so a follow-up like "and the wicks?" has something to refer to. */
   const chatContext = (earlier: { question: string; answer: string }[]): InstructorContext => {
     const cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
-    const recent = earlier.slice(-2).map((e) => `Learner: ${cut(e.question, 160)} / Sense: ${cut(e.answer, 260)}`);
+    const recent = earlier.slice(-2).map((e) => `Learner: ${cut(e.question, 160)} / Sarita: ${cut(e.answer, 260)}`);
     if (!recent.length) return homeContext;
     return { ...homeContext, lesson: cut(`${homeContext.lesson}. Earlier in this chat: ${recent.join(' | ')}`, 1500) };
   };
@@ -112,9 +112,11 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
       const script = lessons[missionId];
       if (!script) return Promise.reject(new Error('That lesson is not built yet.'));
       const id = `mock-${++n}`;
-      sessions.set(id, { script, ending: 'held', shown: 0, endings: 0, price: 0, stance: 'unsure', committed: false, asked: new Set() });
+      sessions.set(id, { script, ending: script.firstEnding ?? 'held', shown: 0, endings: 0, price: 0, stance: 'unsure', committed: false, asked: new Set() });
       return reply({
-        id, missionId, history: script.history, viewFrom: script.viewFrom, covered: script.endings.held.length,
+        id, missionId, line: script.line !== false,
+        answers: script.answers && (['holds', 'breaks', 'unsure'] as const).map((x) => ({ id: x, label: script.answers![x] })),
+        history: script.history, viewFrom: script.viewFrom, covered: script.endings.held.length,
         priceRange: script.priceRange, lesson: script.lesson, lessonFrom: script.lessonFrom,
         guidedOpening: script.guidedOpening, opening: script.opening,
       });
@@ -127,7 +129,7 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
       const turns = turnsNear(history, price);
       const now = history[history.length - 1].close;
       if (turns.length >= 2 && Math.abs(now - price) < 6) {
-        return reply({ grounded: true, text: now >= price ? 'Good, that is your line. Price is now coming down to it. What do you think it does next?' : 'Good, that is your line. Price is just below it. What do you think it does next?' });
+        return reply({ grounded: true, text: s.script.accepted ?? (now >= price ? 'Good, that is your line. Price is now coming down to it. What do you think it does next?' : 'Good, that is your line. Price is just below it. What do you think it does next?') });
       }
       const move = price < level ? 'up' : 'down';
       const why = turns.length < 2 && daysThrough(history, price) >= 3 ? 'Price passes straight through your line instead of stopping at it.' : 'Price is not heading back to this spot.';
@@ -138,7 +140,7 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
       const s = get(id);
       s.stance = stance;
       s.committed = true;
-      return reply({ text: 'Your prediction is on the chart. Now uncover the hidden days, one at a time.' });
+      return reply({ text: 'Your answer is on the chart. Watch the hidden days open.' });
     },
 
     uncoverNext(id) {
@@ -150,16 +152,17 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
       const p = s.price;
       const history = s.script.history;
       const above = history[history.length - 1].close >= p;
+      const drawn = s.script.line !== false;
       const dipped = above ? candle.low < p - 1 && candle.close >= p : candle.high > p + 1 && candle.close <= p;
       const through = above ? candle.close < p : candle.close > p;
       let checkIn: CoachReply | undefined;
       const focus = { fromIndex: candle.index, toIndex: candle.index, low: candle.low, high: candle.high };
-      if (through && !s.asked.has('close')) {
+      if (drawn && through && !s.asked.has('close')) {
         s.asked.add('close');
         checkIn = { text: `Price ended this day ${above ? 'below' : 'above'} your line. Do you still think the same?`, focus };
-      } else if (dipped && !s.asked.has('dip')) {
+      } else if (drawn && dipped && !s.asked.has('dip')) {
         s.asked.add('dip');
-        checkIn = { text: `Price went ${above ? 'below' : 'above'} your line, but came back ${above ? 'above' : 'below'} it by the end of the day. Do you still think the same?`, focus };
+        checkIn = { text: s.script.poked ?? `Price went ${above ? 'below' : 'above'} your line, but came back ${above ? 'above' : 'below'} it by the end of the day. Do you still think the same?`, focus };
       }
       if (s.shown === all.length) s.endings++;
       return reply({ candle, remaining: all.length - s.shown, checkIn });
@@ -187,10 +190,10 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
     summarise(id) {
       const s = get(id);
       return reply({
-        happened: describeEnding(s.script.history, future(s), s.price, s.stance),
-        takeaway: s.endings > 1
+        happened: s.script.happened?.(future(s), s.price, s.stance) ?? describeEnding(s.script.history, future(s), s.price, s.stance),
+        takeaway: s.script.takeaway?.[s.endings > 1 ? 1 : 0] ?? (s.endings > 1
           ? 'Same chart, same prediction, two different endings. Being right once does not prove your reason was good.'
-          : 'The chart gave you a reason, not a promise. See how the same chart could have ended another way.',
+          : 'The chart gave you a reason, not a promise. See how the same chart could have ended another way.'),
       });
     },
 
@@ -199,7 +202,7 @@ export function createMockApi(latency = 120, live?: LiveServices): TrainerApi {
       s.ending = s.ending === 'held' ? 'gaveWay' : 'held';
       s.shown = 0;
       s.asked.clear();
-      return reply({ covered: future(s).length, opening: { text: 'Same chart, same prediction, but a different ending. Uncover the days again.' } });
+      return reply({ covered: future(s).length, opening: { text: 'Same chart, same prediction, but a different ending. Watch the days open again.' } });
     },
   };
 }

@@ -1,3 +1,4 @@
+import { rememberVoice, voiceOn } from '../voice/narrator';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Candle, type CoachReply, type MissionId, type Phase, type Session, type Stance, type Summary } from '../api';
 import type { ChartPoint, Drawing, PinnedNote, Tool } from '../chart/MarketChart';
@@ -9,9 +10,13 @@ export const answersFor = (above: boolean): { id: Stance; label: string }[] => [
   { id: 'breaks', label: above ? 'Falls through' : 'Breaks through' },
   { id: 'unsure', label: 'Not sure' },
 ];
-const SEEN = 'chartsense.lesson-seen';
-const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
-const markSeen = () => { try { localStorage.setItem(SEEN, '1'); } catch { /* private window: it simply shows again */ } };
+/** Per lesson: having seen one must not skip the teaching in the next. */
+const SEEN = (id: MissionId) => `chartsense.lesson-seen.${id}`;
+export const lessonSeen = (id: MissionId) => { try { return localStorage.getItem(SEEN(id)) === '1'; } catch { return false; } };
+const markSeen = (id: MissionId) => { try { localStorage.setItem(SEEN(id), '1'); } catch { /* private window: it simply shows again */ } };
+const DONE = (id: MissionId) => `chartsense.lesson-done.${id}`;
+export const lessonDone = (id: MissionId) => { try { return localStorage.getItem(DONE(id)) === '1'; } catch { return false; } };
+const markDone = (id: MissionId) => { try { localStorage.setItem(DONE(id), '1'); } catch { /* offered again */ } };
 export type DrawTool = 'hline' | 'trend' | 'zone';
 export interface LogEntry { who: 'you' | 'instructor'; text: string }
 
@@ -45,15 +50,25 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
   const [guess, setGuess] = useState('');
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  /** Lines are read aloud, so each beat waits long enough to be heard. */
+  const [aloud, setAloudNow] = useState(voiceOn);
+  const setAloud = useCallback((on: boolean) => { rememberVoice(on); setAloudNow(on); }, []);
   const [asking, setAsking] = useState(false);
   const [answered, setAnswered] = useState<CoachReply | null>(null);
   const [endings, setEndings] = useState<Summary[]>([]);
   const inFlight = useRef(false);
+  /** Hidden days are opening by themselves. The ref is what the loop reads, the state is for the button. */
+  const [running, setRunning] = useState(false);
+  const going = useRef(false);
+  const pace = useRef(speed);
+  pace.current = speed;
+  const stop = () => { going.current = false; setRunning(false); };
+  useEffect(() => () => { going.current = false; }, []);
 
   const start = session?.history.length ?? 0;
   const total = session ? start + session.covered : 0;
   const above = session && level !== null ? session.history[start - 1].close >= level : true;
-  const answers = answersFor(above);
+  const answers = session?.answers ?? answersFor(above);
   const home = () => { setTimeframe(daily); setViewKey((k) => k + 1); };
 
   /** Plays the lesson from the start of a beat. */
@@ -65,9 +80,9 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     setPlaying(true);
   };
   const takeOver = () => {
-    markSeen();
+    markSeen(missionId);
     setBeatAt(null); setPlaying(false);
-    if (session && phase === 'mark' && level === null) speak(session.guidedOpening);
+    if (session && (phase === 'mark' || (!session.line && phase === 'decide')) && level === null) speak(session.guidedOpening);
   };
   const makeGuess = (id: string) => { setGuess(id); setBeatAt((n) => (n ?? 0) + 1); setPlaying(true); };
   const togglePlay = () => { setAsking(false); setAnswered(null); setDrawTool(null); setPending(null); setPlaying(!playing); };
@@ -105,11 +120,11 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     api.startSession(missionId).then((s) => {
       if (!current) return;
       setSession(s); setDays(s.history); setCursor(s.history.length); setTimeframe(daily);
-      setPhase('mark'); setDrawTool(null); setLevelRaw(null); setDoubted(false); setDrawings([]); setPending(null);
+      setPhase(s.line ? 'mark' : 'decide'); setDrawTool(null); setLevelRaw(null); setDoubted(false); setDrawings([]); setPending(null);
       setStance(null); setReason(''); setNotes([]); setCheckIn(false); setHints(0); setEndings([]); setLog([]);
       speak(s.opening);
       setAsking(false); setAnswered(null);
-      if (!seen()) { setLessonShown(s.lessonFrom); setBeatAt(0); setPlaying(true); } else { setBeatAt(null); setPlaying(false); }
+      if (!lessonSeen(missionId)) { setLessonShown(s.lessonFrom); setBeatAt(0); setPlaying(true); } else { setBeatAt(null); setPlaying(false); }
     }).catch(() => current && setFailed('This mission could not be loaded.'));
     return () => { current = false; };
   }, [missionId, speak]);
@@ -128,7 +143,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
       return () => clearTimeout(t);
     }
     if (beat.ask) return;
-    const t = setTimeout(() => (beatAt! + 1 < session!.lesson.length ? setBeatAt(beatAt! + 1) : takeOver()), (1400 + spoken.length * 42) / speed);
+    const t = setTimeout(() => (beatAt! + 1 < session!.lesson.length ? setBeatAt(beatAt! + 1) : takeOver()), aloud ? 2200 + spoken.length * 80 : (1400 + spoken.length * 42) / speed);
     return () => clearTimeout(t);
   });
 
@@ -157,11 +172,17 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     setCursor(start);
     speak(r);
     setPhase('see');
+    autoplay.current = true;
   });
 
-  /** One step is one day, or the rest of the week on a weekly chart. Stops early if the instructor has a question. */
-  const uncover = () => run(async () => {
+  /**
+   * One step is one day, or the rest of the week on a weekly chart. With `keepGoing`, days open by
+   * themselves until there is something to decide, the learner pauses, or the days run out.
+   */
+  const uncover = (keepGoing = false) => run(async () => {
     if (!session) return;
+    going.current = keepGoing;
+    setRunning(keepGoing);
     let more = true;
     while (more) {
       const r = await api.uncoverNext(session.id);
@@ -172,19 +193,33 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
       if (r.checkIn) speak(r.checkIn);
       else {
         const gap = r.candle.close - (level ?? 0);
-        setSay({ quiet: true, text: `Price ended ${isWeekly(timeframe) ? 'the week' : 'the day'} ${Math.abs(gap).toFixed(1)} ${gap >= 0 ? 'above' : 'below'} your line.` });
+        if (level === null) setSay({ quiet: true, text: r.candle.close >= r.candle.open ? 'That day ended higher than it started.' : 'That day ended lower than it started.' });
+        else setSay({ quiet: true, text: `Price ended ${isWeekly(timeframe) ? 'the week' : 'the day'} ${Math.abs(gap).toFixed(1)} ${gap >= 0 ? 'above' : 'below'} your line.` });
       }
       if (r.remaining === 0) {
         const s = await api.summarise(session.id);
         setEndings((e) => [...e, s]);
         setCheckIn(false);
+        stop();
         speak({ text: s.takeaway });
         setPhase('done');
+        markDone(missionId);
         return;
       }
-      more = isWeekly(timeframe) && count % 5 !== 0 && !r.checkIn;
+      more = !r.checkIn && ((isWeekly(timeframe) && count % 5 !== 0) || going.current);
+      if (more && going.current) { await new Promise((ok) => setTimeout(ok, 420 / pace.current)); more = going.current; }
     }
+    stop();
   });
+  /** After a prediction the days start by themselves: the learner already pressed the button that says so. */
+  const autoplay = useRef(false);
+  useEffect(() => {
+    if (phase !== 'see' || busy || !autoplay.current) return;
+    autoplay.current = false;
+    const t = setTimeout(() => void uncover(true), 900);
+    return () => clearTimeout(t);
+  });
+  const playOn = () => { if (going.current) stop(); else if (cursor < days.length) setCursor(days.length); else void uncover(true); };
 
   /** Moves the cover. Backwards is always free; forwards past the frontier needs a view first. */
   const moveTo = (n: number) => {
@@ -202,6 +237,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     setCheckIn(false);
     if (a === 'changed') setNotes((n) => [n[0], { afterDay: days.length, title: 'Changed my mind', words: '' }]);
     speak(r);
+    autoplay.current = true;
   });
 
   const hint = () => run(async () => {
@@ -217,8 +253,23 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     setDays(session.history); setCursor(start); setNotes((n) => n.slice(0, 1)); setCheckIn(false);
     setPhase('see');
     speak(r.opening);
+    autoplay.current = true;
   });
 
+  /** Drawn in one press, drag and release. */
+  const drawShape = (a: ChartPoint, b: ChartPoint) => {
+    if (drawTool !== 'trend' && drawTool !== 'zone') return;
+    setDrawings((d) => [...d, { id: Date.now(), kind: drawTool, a, b }]);
+    setPending(null);
+    setDrawTool(null);
+  };
+  // Escape puts the drawing tool down.
+  useEffect(() => {
+    if (!drawTool) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPending(null); setDrawTool(null); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawTool]);
   const point = (pt: ChartPoint) => {
     if (drawTool === 'hline') { setDrawings((d) => [...d, { id: Date.now(), kind: 'hline', a: pt, b: pt }]); setDrawTool(null); return; }
     if (!pending) { setPending(pt); return; }
@@ -230,12 +281,12 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
 
   const tool: Tool = drawTool ?? (beatAt === null && phase === 'mark' ? 'level' : 'look');
   return {
-    session, failed, phase, log, answers, above, viewKey, beat, beatAt, settling, playing, speed, setSpeed, togglePlay, playFrom, takeOver, makeGuess, asking, answered, openAsk, closeAsk, ask,
+    session, failed, phase, log, answers, above, viewKey, beat, beatAt, settling, playing, speed, setSpeed, aloud, setAloud, togglePlay, playFrom, takeOver, makeGuess, asking, answered, openAsk, closeAsk, ask,
     pointer: beat ? (settling || !beat.pointAt ? 'latest' as const : beat.pointAt) : null,
     say: (answered ?? (beat ? { ...beat, text: settling && beat.afterGuess ? 'Let\'s see…' : spoken } : say)) as CoachReply & { quiet?: boolean }, busy, total, start, days: useMemo(() => days.slice(0, beat ? lessonShown : cursor), [days, beat, lessonShown, cursor]), revealed: days.length, cursor,
     timeframe, setTimeframe, tool, drawTool, setDrawTool: (t: DrawTool | null) => { setPlaying(false); setDrawTool(t); setPending(null); },
     level, setLevel, doubted, keepLevel, drawings, pending, point, undo, canUndo: !!pending || drawings.length > 0,
-    stance, setStance, reason, setReason, commit, notes, checkIn, answer, next, back, moveTo, hint, hints, endings, otherEnding, restart: load,
+    stance, setStance, reason, setReason, commit, notes, checkIn, answer, next, back, playOn, running, drawShape, moveTo, hint, hints, endings, otherEnding, restart: load,
   };
 }
 export type SessionState = ReturnType<typeof useSession>;

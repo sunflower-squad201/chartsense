@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { usesLiveInstructor, usesMockLessons, type Mission } from '../api';
+import type { Mission } from '../api';
 import { MarketChart } from '../chart/MarketChart';
 import { timeframes } from '../chart/timeframes';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
@@ -9,7 +8,7 @@ import { Menu } from './Menu';
 import { ReplayBar, stepOf } from './ReplayBar';
 import { useSession } from './useSession';
 
-export function Workspace({ mission, picker, onLeave }: { mission: Mission; picker: ReactNode; onLeave(): void }) {
+export function Workspace({ mission, onLeave }: { mission: Mission; onLeave(): void }) {
   const { t, heard } = useLanguage();
   const s = useSession(mission.id, heard);
   const { at, count } = stepOf(s);
@@ -21,11 +20,11 @@ export function Workspace({ mission, picker, onLeave }: { mission: Mission; pick
         <button className="back" onClick={onLeave} aria-label="Back to all lessons"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6" /></svg></button>
         <h1>{t(mission.question)}</h1>
         {s.session && <span className="step">{t(`Step ${at + 1} of ${count}`)}</span>}
-        <div className="top-end"><LanguageMenu />{picker}</div>
+        <div className="top-end"><LanguageMenu /></div>
       </header>
       <DrawRail s={s} />
       <div className="chart-head">
-        <span className="instrument">{t('Practice chart')}</span>
+        <span className="instrument">{t('Made-up share')}</span>
         <Menu label={`Timeframe, ${s.timeframe.name}`} button={<b>{s.timeframe.short}</b>}
           items={timeframes.map((f) => ({ id: f.id, label: t(f.name), short: f.short, group: t(f.group), checked: f.id === s.timeframe.id, onPick: () => s.setTimeframe(f) }))} />
         <div className="narrow">
@@ -44,13 +43,13 @@ export function Workspace({ mission, picker, onLeave }: { mission: Mission; pick
             guess={s.beat ? null : s.phase === 'decide' || (s.phase === 'see' && s.cursor === s.start && s.revealed === s.start) ? s.stance : null}
             pointer={s.pointer} onTouch={() => { if (s.beat && s.playing) s.togglePlay(); }}
             maxVisible={s.phase === 'see' ? s.total : s.revealed}
-            onLevel={s.setLevel} onPoint={s.point} onCover={(n) => { if (!s.beat && n !== s.cursor) s.moveTo(n); }}
+            onLevel={s.setLevel} onPoint={s.point} onDraw={s.drawShape} onCover={(n) => { if (!s.beat && n !== s.cursor) s.moveTo(n); }}
           />
         ) : <p className="loading">{s.failed || 'Loading the chart…'} {s.failed && <button className="second" onClick={s.restart}>Try again</button>}</p>}
       </div>
-      <Coach s={s} context={mission.topic} onLeave={onLeave} />
+      <Coach s={s} lesson={mission.question} context={mission.topic} onLeave={onLeave} />
       <ReplayBar s={s} />
-      <footer className="foot"><span>{t('Synthetic data, not a real market')}{usesMockLessons && (usesLiveInstructor ? ' · Questions answered by Sarvam' : ' · Scripted instructor')}</span><span>{t(state)}</span></footer>
+      <footer className="foot"><span>{t('Synthetic data, not a real market')}</span><span>{t(state)}</span></footer>
     </main>
   );
 }

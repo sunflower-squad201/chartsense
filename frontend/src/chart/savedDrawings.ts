@@ -1,4 +1,5 @@
 import type { ChartPoint, Drawing } from './CandleChart';
+import { problem, type Plan } from './plan';
 
 /**
  * Drawings live in this browser's localStorage, one list per instrument. They are stored in time and
@@ -16,6 +17,7 @@ export function isDrawing(d: unknown): d is Drawing {
   if (!Number.isInteger(x.id) || (x.id as number) < 1) return false;
   if (x.type === 'horizontal_line') return finite(x.price);
   if (x.type === 'trend_line' || x.type === 'area') return point(x.a) && point(x.b);
+  if (x.type === 'plan') return point(x.a) && point(x.b) && finite(x.stop) && finite(x.target) && !problem(x as unknown as Plan);
   return false;
 }
 

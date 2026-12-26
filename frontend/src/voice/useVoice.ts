@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { transcribe } from '../api';
+import { hush, say } from './narrator';
 import { useLanguage } from '../language/LanguageContext';
 
 /**
@@ -105,7 +106,7 @@ export function useDictation(value: string, onChange: (text: string) => void, la
     if (busy) return;
     if (recorder.current) { recorder.current.stop(); return; }
     if (rec.current) { rec.current.stop(); return; }
-    window.speechSynthesis?.cancel();
+    hush();
     setProblem('');
     if (transcribe && canRecord()) void record(); else browser();
   }, [busy, record, browser]);
@@ -118,15 +119,11 @@ export function useDictation(value: string, onChange: (text: string) => void, la
   return { listening, busy, problem, toggle };
 }
 
+/** Reads a line in Sarita's Bulbul voice. If that is unavailable, the browser's own voice reads it. */
 export function useReadAloud(text: string, on: boolean, lang: string) {
   useEffect(() => {
-    const synth = window.speechSynthesis;
-    if (!on || !synth || !text) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.98;
-    synth.speak(u);
-    return () => synth.cancel();
+    if (!on || !text) return;
+    void say({ text, lang });
+    return hush;
   }, [text, on, lang]);
 }

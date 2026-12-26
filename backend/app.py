@@ -2,13 +2,14 @@
 
 from typing import Annotated, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .market_api import router as market_router
 from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcribe_audio, translate_texts
 from .sarvam_provider import ProviderError, generate_reply
+from .sarvam_speech import VOICES, speak
 
 app = FastAPI(title="ChartSense")
 app.include_router(market_router)
@@ -27,6 +28,11 @@ class HealthResponse(BaseModel):
 
 
 Price = Annotated[float, Field(allow_inf_nan=False)]
+
+
+def price(value: float) -> str:
+    """A currency pair near 1 needs more decimals than a share near 100."""
+    return f"{value:.4f}" if abs(value) < 20 else f"{value:.2f}"
 
 
 class VisibleCandle(BaseModel):
@@ -48,6 +54,7 @@ class InstructorContext(BaseModel):
 
     lesson: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1500)]
     visible_candles: Annotated[List[VisibleCandle], Field(max_length=60)]
+    timeframe: Optional[Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=20)]] = None
     learner_level: Optional[Price] = None
     learner_stance: Optional[Literal["holds", "breaks", "unsure"]] = None
     days_uncovered_since_call: Annotated[int, Field(strict=True, ge=0)] = 0
@@ -55,10 +62,13 @@ class InstructorContext(BaseModel):
     def describe(self) -> str:
         lines = [f"Lesson: {self.lesson}."]
         if self.visible_candles:
-            lines.append("Most recent daily candles the learner can see (day: open high low close):")
-            lines += [f"{c.day}: {c.open:.2f} {c.high:.2f} {c.low:.2f} {c.close:.2f}" for c in self.visible_candles]
+            if self.timeframe:
+                lines.append(f"Candles the learner can see, {self.timeframe} per candle (number: open high low close):")
+            else:
+                lines.append("Most recent daily candles the learner can see (day: open high low close):")
+            lines += [f"{c.day}: {price(c.open)} {price(c.high)} {price(c.low)} {price(c.close)}" for c in self.visible_candles]
         if self.learner_level is not None:
-            lines.append(f"The learner drew their line at {self.learner_level:.2f}.")
+            lines.append(f"The learner drew their line at {price(self.learner_level)}.")
         if self.learner_stance is not None:
             calls = {"holds": "price will turn at their line", "breaks": "price will go through their line", "unsure": "they are not sure"}
             lines.append(f"The learner's call: {calls[self.learner_stance]}.")
@@ -150,6 +160,22 @@ def translate(request: TranslateRequest) -> TranslateResponse:
 def detect(request: DetectRequest) -> DetectResponse:
     try:
         return DetectResponse(language=detect_language(request.text))
+    except ProviderError as error:
+        raise provider_failure(error) from None
+
+
+class SpeakRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=1000)]
+    language: Literal[VOICES]  # type: ignore[valid-type]
+
+
+@app.post("/api/speak", response_class=Response, responses={200: {"content": {"audio/mpeg": {}}}})
+def speak_line(request: SpeakRequest) -> Response:
+    """One line read aloud, as MP3."""
+    try:
+        return Response(content=speak(request.text, request.language), media_type="audio/mpeg")
     except ProviderError as error:
         raise provider_failure(error) from None
 

@@ -6,6 +6,7 @@ import { turnsNear } from '../mock/coach';
 
 const services = (over: Partial<LiveServices> = {}): LiveServices => ({
   transcribe: vi.fn().mockResolvedValue({ transcript: 'hello' }),
+  speak: vi.fn().mockResolvedValue(new Blob()),
   ask: vi.fn().mockResolvedValue('From Sarvam'),
   translate: vi.fn(async (texts: string[], to: string) => texts.map((x) => `[${to}] ${x}`)),
   languages: vi.fn().mockResolvedValue(['en-IN', 'hi-IN', 'ta-IN']),
@@ -113,14 +114,14 @@ describe('the invisible ceiling lesson', () => {
     expect(checkIns.length).toBeGreaterThan(0);
     expect((await api.summarise(s.id)).happened).toContain('opposite');
   });
-  it('rejects lessons that are not built', async () => {
-    await expect(createMockApi(0).startSession('waiting')).rejects.toThrow('not built');
+  it('rejects a lesson that does not exist', async () => {
+    await expect(createMockApi(0).startSession('nope' as never)).rejects.toThrow('not built');
   });
 });
 
 describe('contexts fit the backend limits', () => {
   it('keeps every lesson description within 1,500 characters, even deep into a chat', async () => {
-    const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN'), transcribe: vi.fn() };
+    const live = { ask: vi.fn().mockResolvedValue('ok'), translate: vi.fn(), languages: vi.fn(), detect: vi.fn().mockResolvedValue('en-IN'), transcribe: vi.fn(), speak: vi.fn() };
     const api = createMockApi(0, live);
     await api.matchDifficulty('What is a candle');
     await api.matchDifficulty('and the wicks?', Array.from({ length: 6 }, () => ({ question: 'q'.repeat(900), answer: 'a'.repeat(900) })));

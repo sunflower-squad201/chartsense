@@ -4,6 +4,8 @@ import type { Stance } from './types';
 export interface InstructorContext {
   lesson: string;
   visible_candles: { day: number; open: number; high: number; low: number; close: number }[];
+  /** How long one candle lasts. Left out, candles are days. */
+  timeframe?: string;
   learner_level: number | null;
   learner_stance: Stance | null;
   days_uncovered_since_call: number;
@@ -47,6 +49,8 @@ export interface LiveServices {
   /** The language of something the learner typed or said, if Sarvam supports it. */
   detect(text: string): Promise<string | undefined>;
   /** Recorded speech to text with Sarvam Saaras. `hint` only when the learner chose a language by hand. */
+  /** One line as audio, in Sarita's Bulbul voice. */
+  speak(text: string, language: string, signal?: AbortSignal): Promise<Blob>;
   transcribe(audio: Blob, hint?: string): Promise<{ transcript: string; language?: string }>;
 }
 
@@ -89,6 +93,11 @@ export function createLiveServices(baseUrl = '', fetcher: typeof fetch = fetch):
     async detect(text) {
       const { language } = await call('/api/detect-language', { text: text.slice(0, 2000) }, 10_000);
       return typeof language === 'string' ? language : undefined;
+    },
+    async speak(text, language, signal) {
+      const response = await fetcher(`${root}/api/speak`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(0, 1000), language }) });
+      if (!response.ok) throw new Error(`/api/speak failed (HTTP ${response.status}).`);
+      return response.blob();
     },
     async transcribe(audio, hint) {
       const controller = new AbortController();

@@ -41,6 +41,8 @@ interface Props {
   maxVisible: number;
   onLevel(price: number): void;
   onPoint(p: ChartPoint): void;
+  /** A line or zone drawn in one press, drag and release. */
+  onDraw(a: ChartPoint, b: ChartPoint): void;
   onCover(visibleDays: number): void;
 }
 
@@ -174,11 +176,30 @@ export function MarketChart(p: Props) {
   // Own tap handling: the library drops the second of two quick clicks as a double click,
   // which loses a line when a learner taps, looks, and taps again.
   const press = useRef<{ x: number; y: number } | null>(null);
+  const shaping = p.tool === 'trend' || p.tool === 'zone';
+  const [ghost, setGhost] = useState<{ a: ChartPoint; b: ChartPoint } | null>(null);
+  useEffect(() => { setGhost(null); }, [p.tool, p.pending]);
+  // While a shape is being drawn, dragging must not scroll the chart underneath.
+  useEffect(() => { chart.current?.applyOptions({ handleScroll: !shaping, handleScale: shaping ? false : { axisPressedMouseMove: { price: false, time: true } } }); }, [shaping]);
+  const spot = (x: number, y: number): ChartPoint | null => {
+    const price = s?.coordinateToPrice(y);
+    return price == null ? null : { day: barToDay((x - X(0)) / step, tf), price };
+  };
+  function onDrag(e: RPointerEvent) {
+    if (!shaping) return;
+    const a = p.pending ?? (press.current && spot(press.current.x, press.current.y)), b = spot(localX(e), localY(e));
+    if (a && b) setGhost({ a, b });
+  }
   function onTap(e: RPointerEvent) {
     if (p.tool === 'look') p.onTouch?.();
     const from = press.current;
     press.current = null;
     const x = localX(e), y = localY(e);
+    if (from && shaping && !p.pending && Math.hypot(from.x - x, from.y - y) > 6) {
+      const a = spot(from.x, from.y), b = spot(Math.min(x, paneW), Math.min(y, paneH));
+      if (a && b) p.onDraw(a, b);
+      return;
+    }
     if (!from || !c || !s || Math.hypot(from.x - x, from.y - y) > 6 || x > paneW || y > paneH) return;
     if ((e.target as Element).closest('a')) return;
     const price = s.coordinateToPrice(y);
@@ -202,7 +223,7 @@ export function MarketChart(p: Props) {
     <div
       ref={wrap} className={`chart tool-${p.tool}`} tabIndex={0} role="application"
       aria-label={`Candlestick chart, ${tf.name} per candle, ${covered} days hidden. ${p.tool === 'level' ? 'Up and down arrows move your line. ' : ''}Left and right arrows read candles.`}
-      onPointerDown={(e) => { press.current = { x: localX(e), y: localY(e) }; }} onPointerUp={onTap}
+      onPointerDown={(e) => { press.current = { x: localX(e), y: localY(e) }; if (shaping) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={onDrag} onPointerUp={onTap}
       onKeyDown={onKey} onBlur={() => setKeyIndex(null)}
     >
       <div className="paper" style={{ width: covered > 0 ? Math.max(0, edge) : paneW, height: Math.max(0, paneH) }} />
@@ -223,6 +244,9 @@ export function MarketChart(p: Props) {
           ? <line key={d.id} className="own-line" x1={XD(d.a.day)} y1={Y(d.a.price)} x2={XD(d.b.day)} y2={Y(d.b.price)} />
           : <rect key={d.id} className="own-zone" x={Math.min(XD(d.a.day), XD(d.b.day))} width={Math.abs(XD(d.a.day) - XD(d.b.day))}
               y={Math.min(Y(d.a.price), Y(d.b.price))} height={Math.abs(Y(d.a.price) - Y(d.b.price))} />)}
+        {ghost && shaping && (p.tool === 'trend'
+          ? <line className="own-line" x1={XD(ghost.a.day)} y1={Y(ghost.a.price)} x2={XD(ghost.b.day)} y2={Y(ghost.b.price)} />
+          : <rect className="own-zone" x={Math.min(XD(ghost.a.day), XD(ghost.b.day))} width={Math.abs(XD(ghost.a.day) - XD(ghost.b.day))} y={Math.min(Y(ghost.a.price), Y(ghost.b.price))} height={Math.abs(Y(ghost.a.price) - Y(ghost.b.price))} />)}
         {p.pending && <circle className="own-dot" cx={XD(p.pending.day)} cy={Y(p.pending.price)} r="4" />}
         {p.focus && !p.focus.label && (() => {
           const f = p.focus, one = f.fromIndex === f.toIndex, grow = one ? Math.max(4, step * 0.3) : step;
@@ -273,7 +297,7 @@ export function MarketChart(p: Props) {
         const at = p.pointer === 'latest' ? { day: last.index, price: last.close } : p.pointer;
         return (
           <div className="teacher" aria-hidden="true" style={{ transform: `translate(${Math.min(paneW - 70, XD(at.day + 0.5) + 5)}px, ${Y(at.price) + 5}px)` }}>
-            <svg viewBox="0 0 20 22"><path d="M2 2l15 9-7 1.6L6.6 19z" /></svg><span>Sense</span>
+            <svg viewBox="0 0 20 22"><path d="M2 2l15 9-7 1.6L6.6 19z" /></svg><span>Sarita</span>
           </div>
         );
       })()}

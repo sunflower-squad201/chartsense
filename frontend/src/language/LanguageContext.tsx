@@ -74,7 +74,7 @@ export const useLanguage = () => {
 export function LanguageMenu() {
   const { language, ready, choose, t } = useLanguage();
   return (
-    <Menu label={t('Language Sense replies in')} tall
+    <Menu label={t('Language Sarita replies in')} tall
       button={<><svg className="globe" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c5 5 5 10 0 15M10 2.5c-5 5-5 10 0 15" /></svg><span>{language.own}</span></>}
       items={[...languages].sort((a, b) => Number(ready.includes(b.code)) - Number(ready.includes(a.code))).map((l) => ({
         id: l.code, label: l.own, short: l.own === l.name ? undefined : l.name, checked: l.code === language.code, disabled: !ready.includes(l.code),

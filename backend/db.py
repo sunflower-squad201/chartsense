@@ -7,6 +7,7 @@ from dotenv import dotenv_values
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
+from sqlalchemy.pool import NullPool
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
@@ -31,12 +32,21 @@ def database_url() -> URL:
 
 @lru_cache(maxsize=1)
 def get_engine():
+    url = database_url()
+    connect_args = {"connect_timeout": 10}
+    if url.port == 6543:
+        # Supabase's transaction pooler hands each transaction to any server connection,
+        # so server-side prepared statements would collide. psycopg: never prepare.
+        connect_args["prepare_threshold"] = None
+    if os.environ.get("VERCEL"):
+        # Serverless instances come and go; the pooler does the pooling. Hold nothing open.
+        return create_engine(url, poolclass=NullPool, connect_args=connect_args, hide_parameters=True)
     return create_engine(
-        database_url(),
+        url,
         pool_pre_ping=True,
         pool_size=3,
         max_overflow=2,
-        connect_args={"connect_timeout": 10},
+        connect_args=connect_args,
         hide_parameters=True,
     )
 

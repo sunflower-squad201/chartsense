@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
+import os
 from pathlib import Path
 from threading import Lock
 from typing import Dict, List, Optional, Tuple
@@ -23,7 +24,8 @@ TRANSLATE_ONLY = (
 LANGUAGES = MAYURA + TRANSLATE_ONLY
 SOURCE = "en-IN"
 
-CACHE_FILE = Path(__file__).with_name(".cache") / "translations.json"
+# Vercel's filesystem is read-only except /tmp (kept only while an instance lives).
+CACHE_FILE = (Path("/tmp/chartsense") if os.environ.get("VERCEL") else Path(__file__).with_name(".cache")) / "translations.json"
 _lock = Lock()
 _cache: Optional[Dict[str, str]] = None
 

@@ -243,3 +243,7 @@ backend/.cache/
 
 # Agent worktrees
 .claude/worktrees/
+
+# Vercel project link (local)
+.vercel
+.env*

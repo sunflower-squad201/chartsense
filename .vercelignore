@@ -1,0 +1,20 @@
+# Never upload credentials or local state to Vercel. Secrets are set as Vercel environment variables.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!frontend/.env.example
+.envrc
+**/*.pem
+**/*.key
+.venv/
+**/node_modules/
+**/__pycache__/
+backend/.cache/
+frontend/dist/
+frontend/dist-single/
+.claude/
+.git/
+e2e/
+evals/results/

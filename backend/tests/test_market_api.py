@@ -11,6 +11,10 @@ from backend.market_models import CandleSeries
 
 class MarketApiTests(TestCase):
     def setUp(self):
+        # Real prices are off for these tests, whatever the developer's local .env says.
+        real_data = patch.dict("os.environ", {"CHARTSENSE_REAL_DATA": ""})
+        real_data.start()
+        self.addCleanup(real_data.stop)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 

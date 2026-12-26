@@ -4,6 +4,7 @@ import { PreviewChart } from '../chart/PreviewChart';
 import { firstVisitDone } from '../first/FirstVisitPage';
 import { LanguageMenu, useLanguage } from '../language/LanguageContext';
 import { lessonDone } from '../workspace/useSession';
+import { localEstimates, MasteryList } from '../learning/MasteryList';
 
 export interface Step { id: MissionId | 'first'; name: string; topic: string; candles: Candle[]; done: boolean; go(): void }
 
@@ -41,6 +42,7 @@ export function Lessons({ path, onLeave }: { path: Step[]; onLeave(): void }) {
         ))}
       </ol>
       <p className="path-note">{t('Prices in these lessons are made up. You can do them in any order.')}</p>
+      <div className="path-progress"><MasteryList estimates={localEstimates()} where="browser" /></div>
     </main>
   );
 }

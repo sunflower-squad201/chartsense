@@ -7,7 +7,7 @@ ChartSense teaches complete beginners in India to read a price chart, in their o
 ## What is in it
 
 - **Welcome page.** It opens first in each new browser session, and at `/welcome`. From there a visitor can start a lesson, ask Sarita, or open the charts.
-- **Log in / Sign up first.** When accounts are configured, every welcome choice asks the learner to sign up or log in (Google or email), then continues to what they chose, including after the Google redirect. **Continue without an account** remains as an escape.
+- **Sign in with Google first.** When accounts are configured, every welcome choice asks the learner to sign in with Google (the only sign-in method), then continues to what they chose after the Google redirect.
 - **Six playable lessons:**
   - Your first chart
   - The invisible ceiling (resistance)

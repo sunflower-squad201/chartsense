@@ -11,7 +11,7 @@ ChartSense teaches complete beginners in India to read a price chart in their ow
 | Area | State |
 | --- | --- |
 | Welcome page | Opens first each browser session, and at `/welcome` |
-| Log in / Sign up | A button in the welcome header. Every welcome choice ("Start with one day", the three cards, "Back to home") asks the learner to sign up or log in first (Google or email), then continues to what they chose. "Continue without an account" is kept as an escape |
+| Sign in with Google | The only sign-in method. A **Sign in with Google** button sits in the welcome header, and every welcome choice ("Start with one day", the three cards, "Back to home") asks the learner to sign in first, then continues to what they chose. No email/password and no guest option in the dialog. (Existing guest progress in a browser still works.) |
 | Lessons | Six scripted lessons: your first chart, the invisible ceiling (resistance), changing sides, the false breakout, too messy to call, worth waiting for |
 | Narration | Sarvam Bulbul (`bulbul:v3`, speaker `ritu` by default via `SARITA_VOICE`). The browser's own voice (the "weird man voice") is used only if `/api/speak` fails |
 | Languages | 23 interface languages. In any language other than English, the original English shows in small text under each caption (toggle in the language menu) |
@@ -69,7 +69,7 @@ Each checked with real requests:
 ## Known gaps and ideas for next time
 
 **Product:**
-- Should sign-in be strictly required? Remove "Continue without an account" if so.
+- Sign-in is Google only and required on the welcome page. If Google sign-in fails for someone, they cannot get past the welcome page: consider a fallback.
 - A native speaker should review the Bengali and Tamil translations (`evals/results/translation/2026-12-27-compare.md`).
 - Recommendations: one live result named a topic but returned no lesson. Tune the recommendation prompt.
 - The instructor has an unconditional "look at your line" sentence in `backend/sarvam_provider.py`; remove it and re-run the evals. The evals also flagged an RSI hallucination, and support called an "invisible ceiling" in Tamil and Telugu.

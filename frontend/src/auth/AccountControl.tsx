@@ -71,10 +71,10 @@ function ConfiguredAccount({ client, onProgressChanged }: { client: SupabaseClie
   );
 }
 
-/** `gate`: shown before the app opens. Signing in continues to what the learner chose; `onGuest` skips the account. */
+/** `gate`: shown before the app opens; signing in continues to what the learner chose. Google is the only sign-in. */
 export function AccountDialog({ session, client, recovery, onRecovered, onClose, onProgressChanged, gate }: {
   session: Session | null; client: SupabaseClient; recovery: boolean; onRecovered(): void; onClose(): void; onProgressChanged(): void;
-  gate?: { onGuest(): void };
+  gate?: boolean;
 }) {
   const { t } = useLanguage();
   const title = useId();
@@ -86,8 +86,6 @@ export function AccountDialog({ session, client, recovery, onRecovered, onClose,
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>(gate ? 'signup' : 'signin');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const googleEnabled = import.meta.env.VITE_SUPABASE_GOOGLE_ENABLED === 'true';
   const mounted = useRef(true);
@@ -116,14 +114,8 @@ export function AccountDialog({ session, client, recovery, onRecovered, onClose,
       });
       if (error) throw new Error('Sign-in failed');
     } catch {
-      if (mounted.current) { setNotice('Sign-in could not start. You can still learn without an account.'); setBusy(false); }
+      if (mounted.current) { setNotice('Sign-in could not start. Try again.'); setBusy(false); }
     }
-  }
-
-  function switchMode(next: 'signin' | 'signup' | 'reset') {
-    setMode(next);
-    setPassword('');
-    setNotice('');
   }
 
   async function submitEmail(event: FormEvent<HTMLFormElement>) {
@@ -132,35 +124,14 @@ export function AccountDialog({ session, client, recovery, onRecovered, onClose,
     setBusy(true);
     setNotice('');
     try {
-      const redirectTo = window.location.origin + window.location.pathname;
-      if (recovery) {
-        if (password.length < 8) throw new Error('Password too short');
-        const { error } = await client.auth.updateUser({ password });
-        if (error) throw error;
-        setPassword('');
-        onRecovered();
-        setNotice('Password updated.');
-      } else if (mode === 'reset') {
-        const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-        if (error) throw error;
-        setNotice('If an account exists, check your email for a reset link.');
-      } else if (mode === 'signup') {
-        const { data, error } = await client.auth.signUp({
-          email: email.trim(), password, options: { emailRedirectTo: redirectTo },
-        });
-        if (error) throw error;
-        setPassword('');
-        if (!data.session) setNotice('Check your email to confirm your account, then sign in.');
-      } else {
-        const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
-        setPassword('');
-      }
+      if (password.length < 8) throw new Error('Password too short');
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      setPassword('');
+      onRecovered();
+      setNotice('Password updated.');
     } catch {
-      if (mounted.current) setNotice(recovery ? 'Password could not be updated. Try again.'
-        : mode === 'reset' ? 'Reset email could not be sent. Try again later.'
-        : mode === 'signup' ? 'Account could not be created. Check your email and password, then try again.'
-        : 'Sign-in failed. Check your email, password and account confirmation.');
+      if (mounted.current) setNotice('Password could not be updated. Try again.');
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -220,43 +191,27 @@ export function AccountDialog({ session, client, recovery, onRecovered, onClose,
       onClick={(event) => { if (event.target === box.current && !busy) box.current?.close(); }}>
       <div className="call-body">
         <header>
-          <h2 id={title}>{t(recovery ? 'Set a new password' : session ? 'Your progress' : gate ? (mode === 'signup' ? 'Sign up to start' : 'Log in to start') : 'Save your progress')}</h2>
+          <h2 id={title}>{t(recovery ? 'Set a new password' : session ? 'Your progress' : gate ? 'Sign in to start' : 'Save your progress')}</h2>
           <button type="button" className="icon" aria-label={t('Close')} disabled={busy} onClick={() => box.current?.close()}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" /></svg>
           </button>
         </header>
-        {recovery || !session ? (
+        {recovery ? (
+          // A password-reset link from an older email account: let it set a new password.
+          <form className="account-form" onSubmit={submitEmail}>
+            <label>
+              {t('New password')}
+              <input type="password" name="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required disabled={busy} />
+            </label>
+            <button type="submit" className="main" disabled={busy}>{t(busy ? 'Please wait…' : 'Update password')}</button>
+          </form>
+        ) : !session ? (
+          // Google is the only way in.
           <>
-            {!recovery && <p>{t(gate ? 'Create a free account, or log in, and your lessons and answers are saved to your account on any device.' : 'Make an optional account to keep completed lessons. You can continue learning without signing in.')}</p>}
-            {!recovery && gate && googleEnabled && <button type="button" className="main account-google" disabled={busy} onClick={() => void googleSignIn()}>
-              {t('Continue with Google')}
-            </button>}
-            <form className="account-form" onSubmit={submitEmail}>
-              {!recovery && <label>
-                {t('Email')}
-                <input type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={busy} />
-              </label>}
-              {(recovery || mode !== 'reset') && <label>
-                {t(recovery ? 'New password' : 'Password')}
-                <input type="password" name="password" autoComplete={recovery || mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} minLength={recovery || mode === 'signup' ? 8 : 1} required disabled={busy} />
-              </label>}
-              <button type="submit" className="main" disabled={busy}>
-                {t(busy ? 'Please wait…' : recovery ? 'Update password' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in')}
-              </button>
-            </form>
-            {!recovery && <>
-              <div className="account-actions">
-                {mode === 'reset' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('Back to sign in')}</button>}
-                {mode === 'signup' && !gate && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('Back to sign in')}</button>}
-                {mode === 'signin' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signup')}>{t('Create an account')}</button>}
-                {mode === 'signup' && gate && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('signin')}>{t('I already have an account')}</button>}
-                {mode === 'signin' && <button type="button" className="tool" disabled={busy} onClick={() => switchMode('reset')}>{t('Forgot password?')}</button>}
-              </div>
-              {googleEnabled && !gate && <button type="button" className="second account-google" disabled={busy} onClick={() => void googleSignIn()}>
-                {t('Continue with Google')}
-              </button>}
-              <button type="button" className="tool account-guest" disabled={busy} onClick={() => (gate ? gate.onGuest() : box.current?.close())}>{t(gate ? 'Continue without an account' : 'Keep learning as guest')}</button>
-            </>}
+            <p>{t(gate ? 'Sign in with your Google account. Your lessons and answers are saved to your account on any device.' : 'Sign in with your Google account to keep completed lessons and answers on any device.')}</p>
+            {googleEnabled
+              ? <button type="button" className="main account-google" disabled={busy} onClick={() => void googleSignIn()}>{t(busy ? 'Please wait…' : 'Continue with Google')}</button>
+              : <p className="field-problem">{t('Sign-in is not available right now.')}</p>}
           </>
         ) : (
           <>

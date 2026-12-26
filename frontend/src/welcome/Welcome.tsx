@@ -50,7 +50,7 @@ export function Welcome({ start, onLessons, onAsk, onMarket, onHome, onAccount, 
       <header className="welcome-top"><span className="brand">ChartSense</span>
         <span className="welcome-top-end">
           <LanguageMenu />
-          {onAccount ? <button type="button" className="second welcome-account" onClick={() => { track({ name: 'welcome_choice', choice: 'account' }); onAccount(); }}>{t('Log in / Sign up')}</button> : account}
+          {onAccount ? <button type="button" className="second welcome-account" onClick={() => { track({ name: 'welcome_choice', choice: 'account' }); onAccount(); }}>{t('Sign in with Google')}</button> : account}
         </span>
       </header>
       <section className="welcome-words">

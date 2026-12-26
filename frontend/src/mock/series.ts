@@ -135,8 +135,48 @@ export const ceilingEndings: Record<'held' | 'gaveWay', Candle[]> = {
     [115.0, 115.3, 113.8, 114.2], [114.3, 116.0, 114.0, 115.7], [115.8, 116.9, 115.2, 116.5]], ceilingHistory.length),
 };
 
-export const previews = {
-  breakout: fromAnchors([[0, 60], [8, 71], [14, 64], [21, 71.4], [27, 66], [33, 74.8], [36, 72.6], [39, 70.7]], 19, 0.9),
-  noise: fromAnchors([[0, 50], [5, 52.5], [9, 49.6], [14, 52], [18, 50.4], [24, 53], [29, 49.9], [33, 51.8], [39, 51]], 88, 2.3),
-  waiting: fromAnchors([[0, 80], [9, 91], [15, 85], [22, 90.4], [28, 86.4], [33, 89.4], [36, 87.6], [39, 88.6]], 5, 0.8),
+/* ---- The false breakout: two stops near 80, a push above that fails, then a second push ---- */
+const quiet = (seed: number, from: number, to: number) => fromAnchors([[0, from], [22, from + 5], [47, from - 2], [70, from + 7], [96, to - 6], [119, to]], seed, 1.1);
+const lift = (days: Candle[], tops: [number, number][]) => { for (const [i, h] of tops) days[i].high = h; return days; };
+
+const breakoutEarlier = quiet(51, 62, 72);
+export const BREAKOUT_FROM = breakoutEarlier.length;
+export const breakoutHistory: Candle[] = finish([...breakoutEarlier, ...lift(fromAnchors(
+  [[0, 72.5], [5, 71], [13, 79.1], [20, 72], [28, 79.2], [35, 73.4], [42, 79], [43, 81.6], [44, 81.1], [46, 77.6], [52, 73.6], [60, 78.8], [61, 81.4]],
+  52, 0.8, { until: 42, high: 79.7, low: 69 }), [[13, 80.2], [28, 79.9]])], 0);
+const pushing: Row[] = [[81.3, 82.4, 80.6, 81.8], [81.7, 82.1, 79.8, 80.7], [80.8, 82.0, 80.3, 81.5]];
+export const breakoutEndings: Record<'held' | 'gaveWay', Candle[]> = {
+  gaveWay: toCandles([...pushing,
+    [81.4, 81.7, 78.6, 78.9], [78.8, 79.6, 77.4, 77.8], [77.9, 78.3, 76.0, 76.4], [76.5, 77.7, 76.1, 77.2], [77.1, 77.4, 74.8, 75.1],
+    [75.2, 75.9, 74.0, 74.4], [74.5, 75.6, 74.1, 75.3], [75.2, 75.4, 73.0, 73.3], [73.4, 74.2, 72.6, 73.0]], breakoutHistory.length),
+  held: toCandles([...pushing,
+    [81.6, 83.0, 81.1, 82.7], [82.6, 83.9, 82.0, 83.5], [83.4, 83.8, 82.3, 82.6], [82.7, 84.6, 82.5, 84.3], [84.4, 85.7, 83.9, 85.2],
+    [85.1, 85.6, 84.0, 84.5], [84.6, 86.4, 84.3, 86.1], [86.0, 87.2, 85.6, 86.9], [86.8, 88.0, 86.2, 87.6]], breakoutHistory.length),
+};
+
+/* ---- Too messy to call: turns at different heights, no level to draw ---- */
+const messyEarlier = quiet(61, 45, 51);
+export const MESSY_FROM = messyEarlier.length;
+export const messyHistory: Candle[] = finish([...messyEarlier, ...fromAnchors(
+  [[0, 51], [4, 54.6], [7, 50.2], [11, 52.4], [14, 47.1], [19, 55.2], [23, 51.8], [27, 53.9], [31, 48.6], [36, 58.1], [40, 52.6], [44, 55.2], [49, 49.9], [53, 53.1]], 62, 1.7)], 0);
+export const messyEndings: Record<'held' | 'gaveWay', Candle[]> = {
+  held: toCandles([[53.0, 55.4, 52.1, 54.9], [54.8, 55.6, 51.3, 51.9], [52.0, 53.0, 49.7, 50.4], [50.5, 54.2, 50.1, 53.8], [53.7, 56.9, 53.2, 56.2],
+    [56.1, 56.6, 52.4, 52.9], [53.0, 54.1, 51.0, 51.6], [51.7, 52.4, 48.9, 49.5], [49.6, 53.3, 49.2, 52.8], [52.9, 55.8, 52.3, 55.1], [55.0, 55.9, 53.1, 53.6], [53.7, 56.4, 53.0, 55.7]], messyHistory.length),
+  gaveWay: toCandles([[53.0, 55.4, 52.1, 54.9], [54.8, 55.6, 51.3, 51.9], [52.0, 53.0, 49.7, 50.4], [50.5, 54.2, 50.1, 53.8], [53.7, 54.4, 50.2, 50.8],
+    [50.9, 54.9, 50.5, 54.3], [54.2, 57.0, 53.6, 56.1], [56.0, 56.4, 52.0, 52.5], [52.6, 53.1, 48.8, 49.3], [49.4, 52.7, 49.0, 52.1], [52.0, 52.6, 48.1, 48.7], [48.8, 51.2, 48.3, 50.2]], messyHistory.length),
+};
+
+/* ---- Worth waiting for: price nears a height it has turned at twice ---- */
+const waitingEarlier = quiet(71, 70, 80);
+export const WAITING_FROM = waitingEarlier.length;
+export const waitingHistory: Candle[] = finish([...waitingEarlier, ...lift(fromAnchors(
+  [[0, 80.5], [5, 79], [13, 89.1], [20, 82.4], [29, 89.2], [36, 83], [44, 88.4]], 72, 0.8, { until: 45, high: 89.7, low: 77 }), [[13, 90.2], [29, 89.8]])], 0);
+const nearly: Row[] = [[88.5, 89.6, 87.9, 89.2], [89.1, 91.5, 88.6, 89.3], [89.2, 89.8, 87.6, 88.1], [88.2, 89.9, 87.8, 89.5]];
+export const waitingEndings: Record<'held' | 'gaveWay', Candle[]> = {
+  gaveWay: toCandles([...nearly,
+    [89.4, 91.4, 88.9, 89.7], [89.6, 91.9, 89.3, 91.5], [91.4, 92.6, 90.8, 92.2], [92.1, 92.5, 91.0, 91.6], [91.7, 93.8, 91.4, 93.4],
+    [93.5, 94.6, 93.0, 94.1], [94.0, 94.4, 92.9, 93.3], [93.4, 95.6, 93.1, 95.2]], waitingHistory.length),
+  held: toCandles([...nearly,
+    [89.4, 91.4, 88.3, 88.7], [88.6, 89.1, 86.9, 87.3], [87.4, 88.4, 86.2, 86.6], [86.5, 87.0, 84.8, 85.3], [85.4, 86.6, 84.9, 86.1],
+    [86.0, 86.3, 83.7, 84.2], [84.3, 84.9, 82.9, 83.4], [83.5, 84.6, 82.7, 84.0]], waitingHistory.length),
 };

@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react';
+import { track } from '../analytics/track';
+import { phone } from '../call/sarita';
+import { LanguageMenu, useLanguage } from '../language/LanguageContext';
+import { AskPicture, LearnPicture, PractisePicture, Room } from './pictures';
+
+const KEY = 'chartsense.welcome';
+export const welcomeSeen = () => { try { return localStorage.getItem(KEY) === 'seen'; } catch { return false; } };
+const markSeen = () => { try { localStorage.setItem(KEY, 'seen'); } catch { /* it is simply shown again */ } };
+
+interface Props {
+  /** What the main button does. Missing once every lesson is done. */
+  start?: { label: string; go(): void };
+  onLessons(): void;
+  onAsk(): void;
+  onMarket(): void;
+  onHome(): void;
+}
+
+/** One screen, not a slideshow: what is here, when each part is useful, and one place to begin. */
+export function Welcome({ start, onLessons, onAsk, onMarket, onHome }: Props) {
+  const { t } = useLanguage();
+  const [firstTime] = useState(() => !welcomeSeen());
+  useEffect(() => { markSeen(); track({ name: 'welcome_shown' }); }, []);
+  const pick = (choice: 'start' | 'lessons' | 'ask' | 'market' | 'home', go: () => void) => () => { track({ name: 'welcome_choice', choice }); go(); };
+  const rooms = [
+    { id: 'learn', when: 'Start here', name: 'Learn', does: 'Sarita explains, you mark the chart, then you see what happened next.', action: 'See the lessons', picture: <LearnPicture />, go: pick('lessons', onLessons) },
+    { id: 'ask', when: 'Whenever you are stuck', name: 'Ask Sarita', does: phone ? 'Type it, say it or call her, in the language you think in.' : 'Type it or say it, in the language you think in.', action: 'Ask something', picture: <AskPicture />, go: pick('ask', onAsk) },
+    { id: 'practise', when: 'When you feel ready', name: 'Practise', does: 'Open a full chart. Mark zones, plan a stop loss, then hide the later days and test yourself.', action: 'Open the charts', picture: <PractisePicture />, go: pick('market', onMarket) },
+  ];
+  return (
+    <main className="welcome" data-look="gallery">
+      <header className="welcome-top"><span className="brand">ChartSense</span><LanguageMenu /></header>
+      <section className="welcome-words">
+        <h1>{t('Learn to read a price chart, starting from zero.')}</h1>
+        <div>
+          <p>{t('Sarita shows you, then you try. A wrong guess costs nothing here, because no real money is used.')}</p>
+          <p className="welcome-go">
+            {start && <button className="main big" onClick={pick('start', start.go)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>{t(start.label)}</button>}
+            <button className="welcome-skip" onClick={pick('home', onHome)}>{t(firstTime ? 'Look around first' : 'Back to home')}</button>
+          </p>
+        </div>
+      </section>
+      <ul className="frames">
+        {rooms.map((r) => (
+          <li key={r.id}>
+            <button className={`frame ${r.id}`} onClick={r.go}>
+              <span className="frame-picture">{r.picture}</span>
+              <span className="frame-words">
+                <small>{t(r.when)}</small>
+                <b>{t(r.name)}</b>
+                <span>{t(r.does)}</span>
+                <span className="frame-go">{t(r.action)}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg></span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Room />
+    </main>
+  );
+}

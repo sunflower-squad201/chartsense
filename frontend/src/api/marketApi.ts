@@ -54,13 +54,28 @@ function isSeries(data: unknown): data is MarketSeries {
     && candles.every((row, index) => index === 0 || candles[index - 1].timestamp < row.timestamp);
 }
 
+export interface Instrument { id: string; data_kind: 'synthetic' | 'historical'; available: boolean }
+export const DEMO: Instrument = { id: 'DEMO/USD', data_kind: 'synthetic', available: true };
+/** Shown even when real prices are off, so people can see what is coming. */
+export const KNOWN: Instrument[] = [...['BTC/USD', 'PAXG/USD', 'EUR/USD'].map((id): Instrument => ({ id, data_kind: 'historical', available: false })), DEMO];
+
 export function createMarketApi(baseUrl = '', fetcher: typeof fetch = fetch) {
   const root = baseUrl.replace(/\/+$/, '');
   return {
+    /** The made-up market is always there; real ones only when the backend has them switched on. */
+    async instruments(): Promise<Instrument[]> {
+      try {
+        const response = await fetcher(`${root}/api/market/instruments`, { headers: { Accept: 'application/json' } });
+        const data: unknown = response.ok ? await response.json() : null;
+        const list = Array.isArray(data) ? data.filter((x): x is Instrument => record(x) && typeof x.id === 'string' && typeof x.available === 'boolean' && (x.data_kind === 'synthetic' || x.data_kind === 'historical')) : [];
+        return list.length ? list : KNOWN;
+      } catch { return KNOWN; }
+    },
     /** Without a timeframe: the latest 96 fifteen-minute candles (one day). */
-    async candles(signal?: AbortSignal, timeframe?: MarketTimeframe): Promise<MarketSeries> {
+    async candles(signal?: AbortSignal, timeframe?: MarketTimeframe, instrument = DEMO.id): Promise<MarketSeries> {
+      if (import.meta.env.MODE === 'single') return (await import('./previewMarket')).previewCandles(timeframe ?? '15m');
       const limit = timeframe ? MARKET_TIMEFRAMES.find((t) => t.id === timeframe)!.limit : 96;
-      const query = new URLSearchParams({ instrument: 'DEMO/USD', timeframe: timeframe ?? '15m', limit: String(limit) });
+      const query = new URLSearchParams({ instrument, timeframe: timeframe ?? '15m', limit: String(limit) });
       const response = await fetcher(`${root}/api/market/candles?${query}`, {
         signal, cache: 'no-store', headers: { Accept: 'application/json' },
       });

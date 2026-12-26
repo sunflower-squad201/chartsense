@@ -2,8 +2,8 @@ import { useLanguage } from '../language/LanguageContext';
 import type { DrawTool, SessionState } from './useSession';
 
 export const drawTools: { id: DrawTool; name: string; d: string }[] = [
-  { id: 'hline', name: 'Level', d: 'M2 10h16' },
-  { id: 'trend', name: 'Line', d: 'M3 16.5 17 3.5' },
+  { id: 'hline', name: 'Line', d: 'M2 10h16' },
+  { id: 'trend', name: 'Trend line', d: 'M3 16.5 17 3.5' },
   { id: 'zone', name: 'Zone', d: 'M3 5.5h14v9H3z' },
 ];
 

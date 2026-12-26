@@ -25,9 +25,11 @@ With Uvicorn running, open [FastAPI docs](http://127.0.0.1:8000/docs), expand **
 curl -i 'http://127.0.0.1:8000/api/market/candles?instrument=DEMO%2FUSD&timeframe=15m&limit=2'
 ```
 
+`GET /api/market/instruments` lists `BTC/USD`, `PAXG/USD`, `EUR/USD` (`historical`) and `DEMO/USD` (`synthetic`), each with `available`. Real ones are available only when real data is switched on. See [market data](MARKET_DATA.md).
+
 ## Instructor
 
-`POST /instructor` takes `message` (1–2,000 characters) and an optional `context` describing what is on the learner's screen, and returns `{"reply": "..."}` from Sarvam's `sarvam-105b-conversations` model. `context` holds `lesson`, a description of up to 1,500 characters (on the home chat it includes the last two exchanges), up to 60 `visible_candles` (`day`, `open`, `high`, `low`, `close`), and optional `learner_level`, `learner_stance` (`holds`, `breaks` or `unsure`) and `days_uncovered_since_call`. It goes into the system message only. Send uncovered days only: the route trusts the client not to include hidden ones. Unknown fields return `422`. Provider failures return `502`, `503` or `504` with a `detail.code`. `sarvam-105b` was replaced because, with chart context, it spent the whole 2,000-token budget on reasoning and returned no text.
+`POST /instructor` takes `message` (1–2,000 characters) and an optional `context` describing what is on the learner's screen, and returns `{"reply": "..."}` from Sarvam's `sarvam-105b-conversations` model. `context` holds `lesson`, a description of up to 1,500 characters (on the home chat it includes the last two exchanges), up to 60 `visible_candles` (`day`, `open`, `high`, `low`, `close`), and optional `timeframe` (such as `15 minutes`; left out, candles are daily), `learner_level`, `learner_stance` (`holds`, `breaks` or `unsure`) and `days_uncovered_since_call`. It goes into the system message only. Send uncovered days only: the route trusts the client not to include hidden ones. Unknown fields return `422`. Provider failures return `502`, `503` or `504` with a `detail.code`. `sarvam-105b` was replaced because, with chart context, it spent the whole 2,000-token budget on reasoning and returned no text.
 
 The home-screen box calls this route with a short description of the lessons, and in a lesson the **Ask** field calls it through the Vite proxy with the last 40 days on screen. If the call fails, the scripted answer is shown and a warning is logged to the console. Set `VITE_SARVAM_INSTRUCTOR=off` to always use the scripted answers.
 
@@ -43,6 +45,8 @@ All three routes use the server-side Sarvam key and return `502`, `503` or `504`
 | `POST /api/transcribe?language=` | Raw audio body (webm, ogg, mp4, mp3 or wav; under 2 MB, about 30 s), `Content-Type` set to its type. `language` only when the learner chose one by hand | `{"transcript": "...", "language": "hi-IN"}`. 413 too long, 415 wrong format, 422 empty. Audio is not stored |
 
 Translation uses Mayura in classic colloquial mode for the 11 languages it covers and Sarvam Translate for the rest. A result that contains markdown or is much longer than its source (a short label explained instead of translated) is retried with Sarvam Translate. A text that still fails comes back unchanged. If every text fails, the route returns an error. Results are cached in `backend/.cache/translations.json`, which Git ignores, so each string is translated once per language. Hinglish in Latin letters is detected as `hi-IN`.
+
+`POST /api/speak` takes `{"text": "...", "language": "hi-IN"}` (up to 1,000 characters, one of Bulbul's 11 languages) and returns MP3 audio from `bulbul:v3`. Repeated lines are kept in memory. The interface falls back to the browser's voice.
 
 ## Prototype lesson
 

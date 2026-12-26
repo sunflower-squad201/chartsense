@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const names = ['paper', 'ink', 'soft', 'rule', 'learner', 'desk'] as const;
+const names = ['paper', 'ink', 'soft', 'rule', 'learner', 'desk', 'gain', 'loss'] as const;
 export type ChartColours = Record<(typeof names)[number], string>;
 
 function read(): ChartColours {

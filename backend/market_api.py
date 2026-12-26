@@ -1,13 +1,16 @@
-"""Read-only candle API backed by a canonical synthetic fixture."""
+"""Read-only candle API: the synthetic fixture, and real instruments when it is switched on."""
 
 from functools import lru_cache
 import json
 import logging
 from pathlib import Path
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, List, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+
+from . import kraken_market
 from .market_models import TIMEFRAME_SECONDS, Candle, CandleSeries
 
 router = APIRouter(prefix="/api/market", tags=["market"])
@@ -47,6 +50,20 @@ def aggregate(series: CandleSeries, timeframe: str) -> CandleSeries:
     return CandleSeries(metadata=series.metadata.model_copy(update={"timeframe": timeframe}), candles=candles)
 
 
+class Instrument(BaseModel):
+    id: str
+    data_kind: Literal["synthetic", "historical"]
+    available: bool
+
+
+@router.get("/instruments")
+def get_instruments() -> List[Instrument]:
+    """Every instrument the workspace knows, and whether its prices can be loaded right now."""
+    on = kraken_market.enabled()
+    real = [Instrument(id=name, data_kind="historical", available=on) for name in kraken_market.INSTRUMENTS]
+    return [*real, Instrument(id="DEMO/USD", data_kind="synthetic", available=True)]
+
+
 @router.get("/candles", response_model=CandleSeries, responses={
     404: {"description": "Unsupported instrument or timeframe"},
     503: {"description": "Dataset unavailable or invalid"},
@@ -60,15 +77,19 @@ def get_candles(
     status = 500
     result = "internal_error"
     try:
-        if instrument != "DEMO/USD" or timeframe not in TIMEFRAME_SECONDS:
+        real = instrument in kraken_market.INSTRUMENTS and kraken_market.enabled()
+        if (instrument != "DEMO/USD" and not real) or timeframe not in TIMEFRAME_SECONDS:
             raise HTTPException(404, detail={"code": "unsupported_series", "message": "This market or timeframe is unavailable."})
-        series = aggregate(load_synthetic_series(), timeframe)
+        series = kraken_market.load(instrument, timeframe) if real else aggregate(load_synthetic_series(), timeframe)
         window = CandleSeries(metadata=series.metadata, candles=series.candles[-limit:])
         status, result = 200, "ok"
         return window
     except HTTPException as error:
         status, result = error.status_code, "unsupported_series"
         raise
+    except kraken_market.MarketUnavailable:
+        status, result = 503, "provider_unavailable"
+        raise HTTPException(503, detail={"code": result, "message": "Real prices could not be loaded."}) from None
     except (OSError, ValueError) as error:
         status = 503
         result = "dataset_unavailable" if isinstance(error, OSError) else "invalid_dataset"

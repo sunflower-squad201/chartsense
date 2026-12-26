@@ -1,0 +1,32 @@
+# Exclude credentials even in nested directories.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/.npmrc
+**/.pypirc
+**/.netrc
+**/.git
+**/.gitignore
+**/.venv
+**/venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.cache
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.DS_Store
+**/dist
+**/dist-single
+**/secrets
+**/private
+**/learner-data
+**/data
+**/datasets
+**/research
+# Runtime code is copied explicitly. Exclude local tests and documentation from
+# the build context to avoid inadvertently packaging fixtures with user data.
+backend/tests
+docs

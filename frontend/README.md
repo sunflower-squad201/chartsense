@@ -1,6 +1,6 @@
 # ChartSense frontend
 
-The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic candles from FastAPI on 15m, 30m, 1H, 4H or 1D, with drawing tools, full screen and an Ask Sense panel. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
+The React, TypeScript and Lightweight Charts prototype has two entry points. **Open market workspace** shows canonical synthetic candles from FastAPI on 15m, 30m, 1H, 4H or 1D, with drawing tools, full screen and an Ask Sarita panel. **Start here** opens a lesson with its own synthetic candles. Its guided steps are scripted; questions typed on the home screen or in **Ask** go to the Sarvam instructor through FastAPI.
 
 The home screen is a chat: saved chats on the left (kept in this browser's `localStorage`, up to 30), the conversation in the middle, and the lessons on the right. Each answer suggests a lesson, and follow-ups send the last two exchanges to Sarvam so they make sense.
 
@@ -39,8 +39,8 @@ Market workspace (`src/workspace/MarketWorkspace.tsx`, `src/chart/CandleChart.ts
 selection) and a full-screen button. Lightweight Charts has no drawing tools, so trend lines and areas are an SVG layer
 over the chart, stored as time and price and redrawn whenever the chart's mapping changes, so they stay in place across
 pan, zoom and timeframe. Horizontal lines are the chart's own price lines, with their price on the axis. Trend lines
-and areas draw with two clicks or one drag. **Ask Sense** sends the latest 60 candles of the current timeframe and a
-plain description of every drawing to `/instructor`. Drawings are saved in this browser's `localStorage` per instrument (`src/chart/savedDrawings.ts`, up to 200; unreadable entries are dropped) and come back on any timeframe. The Ask Sense conversation is not saved. Moving a drawing
+and areas draw with two clicks or one drag. **Ask Sarita** sends the latest 60 candles of the current timeframe and a
+plain description of every drawing to `/instructor`. Drawings are saved in this browser's `localStorage` per instrument (`src/chart/savedDrawings.ts`, up to 200; unreadable entries are dropped) and come back on any timeframe. The Ask Sarita conversation is not saved. Moving a drawing
 after placing it is not supported yet: delete it and draw again.
 
 A lesson opens close, on about 30 large candles, and widens as days appear.
@@ -52,7 +52,7 @@ predict, and questions the rest of the time.
 
 ## Language
 
-The learner speaks or types in any language and Sense replies in the same one. There is no language step: the backend
+The learner speaks or types in any language and Sarita replies in the same one. There is no language step: the backend
 reports the language it detected (`language` on `matchDifficulty` and `ask`), and the menu is only an override.
 
 All text is written in English and passed through `t()` in `src/language/LanguageContext.tsx`, which batches a call to
@@ -114,3 +114,9 @@ is never submitted by itself.
 
 Charts by [TradingView Lightweight Charts](https://www.tradingview.com/), Apache 2.0. Its licence asks for a visible
 credit and link, which is the small logo on the chart. Type is Gabarito and Figtree, SIL Open Font License.
+
+## Optional account and progress sync
+
+Learning does not require an account. To enable the home screen's **Save progress** control, enable the email provider in Supabase Auth and add the app's actual HTTP(S) URL as an allowed redirect URL. Native email/password sign-in, signup and password recovery do not require Google Cloud. Google is optional via `VITE_SUPABASE_GOOGLE_ENABLED=true` only after its provider is configured. For public email confirmation/recovery, configure custom SMTP; the default service is restricted to project team addresses. In `frontend/.env`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (the key begins with `sb_publishable_`). Those values are intentionally public; never provide a secret/service-role key. The build rejects other key formats. The official Supabase JS client uses PKCE and handles callback/session refresh. The backend separately verifies each bearer token with Supabase.
+
+The learner explicitly chooses to upload **completed lesson flags only** through `PUT /api/me/data`. There is no automatic guest data upload. The account dialog warns that local progress may belong to someone else. The optional restore action adds account completions to browser-local progress without deleting other completions. Guest and restored progress remain on the device after sign-out; use care on shared devices. Chats, drawings, speech, call transcripts and raw answers remain outside this sync. No Supabase credentials are needed to use the guest experience, and a standalone file hides the account control.

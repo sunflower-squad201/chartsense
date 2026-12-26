@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from './language/LanguageContext';
 
 export const looks = [
+  { id: 'gallery', name: 'Gallery' },
   { id: 'slate', name: 'Slate' },
   { id: 'sun', name: 'Sun' },
   { id: 'sky', name: 'Sky' },
   { id: 'clear', name: 'Clear' },
 ] as const;
 export type Look = (typeof looks)[number]['id'];
-const KEY = 'chartsense.look-2';
+const KEY = 'chartsense.look-3';
 
 export function useLook() {
   const [look, set] = useState<Look>(() => {
     try { const v = localStorage.getItem(KEY); if (looks.some((l) => l.id === v)) return v as Look; } catch { /* use the default */ }
-    return 'sky';
+    return 'gallery';
   });
   useEffect(() => {
     document.documentElement.dataset.look = look;

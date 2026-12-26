@@ -52,6 +52,10 @@ export interface LessonBeat extends CoachReply {
 
 export interface Session {
   id: string;
+  /** False when there is no level worth drawing: the learner goes straight to their call. */
+  line: boolean;
+  /** Wording for the three calls, when the usual ones do not fit the lesson. */
+  answers?: { id: Stance; label: string }[];
   missionId: MissionId;
   history: Candle[];
   /** Where the default view starts. Earlier days are there to scroll back to. */

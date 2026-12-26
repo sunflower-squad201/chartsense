@@ -1,5 +1,9 @@
-import type { Candle, CoachReply, LessonBeat, Mark, MissionId, Phase } from '../api/types';
-import { CEILING_FROM, ceilingEndings, ceilingHistory, RECENT_FROM, reversalEndings, reversalHistory } from './series';
+import type { Candle, CoachReply, LessonBeat, Mark, MissionId, Phase, Stance } from '../api/types';
+import { fmt } from './coach';
+import {
+  BREAKOUT_FROM, breakoutEndings, breakoutHistory, MESSY_FROM, messyEndings, messyHistory, WAITING_FROM, waitingEndings, waitingHistory,
+  CEILING_FROM, ceilingEndings, ceilingHistory, RECENT_FROM, reversalEndings, reversalHistory,
+} from './series';
 
 /**
  * Everything one playable lesson needs. The mock instructor reads these; it holds no lesson of its own.
@@ -24,6 +28,17 @@ export interface LessonScript {
   /** The numbered stops the lesson points at. */
   marks: Mark[];
   hints: Partial<Record<Phase, CoachReply[]>>;
+  /** Everything below is for lessons that depart from "draw a line, will it hold?". */
+  line?: false;
+  answers?: Record<Stance, string>;
+  firstEnding?: 'held' | 'gaveWay';
+  /** Said once the line is accepted. */
+  accepted?: string;
+  /** Said when price pokes through the line but ends the day back on its side. */
+  poked?: string;
+  happened?(future: Candle[], price: number, stance: Stance): string;
+  /** After the first ending, and after both. */
+  takeaway?: [string, string];
 }
 
 /** Numbered pointers on the given days, the three stops each lesson is about. */
@@ -98,7 +113,133 @@ function invisibleCeiling(): LessonScript {
   };
 }
 
+function falseBreakout(): LessonScript {
+  const day = (i: number) => BREAKOUT_FROM + i;
+  const stops = numbered([13, 28].map(day), 'top');
+  const push: Mark = { day: day(43), label: '3', side: 'top' };
+  const marks = [...stops, push];
+  const along = { fromIndex: day(9), toIndex: day(56), low: 79.4, high: 80.6 };
+  return {
+    missionId: 'failed-breakout',
+    about: 'The false breakout: price pushes above a height it used to stop at, but does not stay there',
+    history: breakoutHistory, endings: breakoutEndings, firstEnding: 'gaveWay', viewFrom: BREAKOUT_FROM, priceRange: { min: 69, max: 90 },
+    lessonFrom: day(4),
+    lesson: [
+      { name: 'Two stops', shown: day(31), marks, text: 'Price climbed to this height twice, at 1 and 2. Both times it turned back down.' },
+      {
+        name: 'It breaks', shown: day(45), marks, pointAt: { day: day(43), price: 82 }, text: 'Now, at 3, it has pushed above that height. What happens next?',
+        ask: [{ id: 'stays', label: 'It stays above' }, { id: 'back', label: 'It falls back' }],
+      },
+      {
+        name: 'The trap', shown: day(53), marks, focus: { ...along, label: 'It could not stay above here', by: 'instructor' },
+        afterGuess: { stays: 'It fell back this time.', back: 'Yes, it fell back.' }, text: 'Traders call this a false breakout: a push through that does not last.',
+      },
+      { name: 'The clue', shown: day(53), marks, pointAt: { day: day(44), price: 81.4 }, text: 'One or two days above proves little. Watch where the next days end: above the height, or back under it.' },
+      { name: 'Again', shown: breakoutHistory.length, marks, text: 'Price has just pushed above it a second time. You take over from here.' },
+    ],
+    guidedOpening: { text: 'Mark that height. Click along the tops of 1 and 2 to draw a line.', marks: stops, focus: { ...along, label: 'Click here' } },
+    opening: { text: 'Find the height where price stopped twice before it pushed through. Click there to draw a line.' },
+    level: 80, where: 'to the tops of 1 and 2.', marks: stops,
+    hints: {
+      mark: [{ text: 'Click anywhere along the tops of 1 and 2.', marks: stops, focus: { ...along, label: 'Click here' } }],
+      decide: [{ text: 'Last time, at 3, price fell back within days. That does not mean it must happen again.', marks }],
+    },
+    accepted: 'Good, that is your line. Price is just above it again. What do you think happens?',
+    answers: { holds: 'It stays above', breaks: 'It falls back under', unsure: 'Not sure' },
+    takeaway: [
+      'A push through is a question, not an answer. The days after it answer. See how the same push could have ended.',
+      'Same push, two endings. That is why people wait to see whether price stays through before trusting it.',
+    ],
+  };
+}
+
+function tooMessy(): LessonScript {
+  const day = (i: number) => MESSY_FROM + i;
+  const turns = numbered([19, 36].map(day), 'top');
+  const start = messyHistory[messyHistory.length - 1].close;
+  return {
+    missionId: 'insufficient-evidence',
+    about: 'Too messy to call: price turns at different heights, so there is no level, and saying "I cannot tell" is a good answer',
+    history: messyHistory, endings: messyEndings, viewFrom: MESSY_FROM, priceRange: { min: 43, max: 62 },
+    lessonFrom: day(4),
+    lesson: [
+      { name: 'Look for it', shown: day(23), marks: turns, text: 'Look for a height where price keeps turning, the way you did before.' },
+      {
+        name: 'Is it there?', shown: day(40), marks: turns, text: 'Do you see one clear height where price keeps turning?',
+        ask: [{ id: 'yes', label: 'Yes, I see one' }, { id: 'no', label: 'No, not really' }],
+      },
+      { name: 'No, really', shown: day(40), marks: turns, afterGuess: { yes: 'It is tempting to find one.', no: 'That is a fair reading.' }, text: 'The turns at 1 and 2 are at different heights, and so are the drops between them. No line fits them well.' },
+      { name: 'An answer', shown: messyHistory.length, text: '“I can’t tell from this” is a real answer. You are allowed to skip a chart. You take over from here.' },
+    ],
+    line: false,
+    guidedOpening: { text: 'No line to draw this time. What would you say happens next?' },
+    opening: { text: 'This chart has no clear level. What would you say happens next?' },
+    level: 0, where: '', marks: turns,
+    hints: {},
+    answers: { holds: 'It goes up', breaks: 'It goes down', unsure: 'I can’t tell from this' },
+    happened(future, _price, stance) {
+      const last = future[future.length - 1].close, up = last >= start;
+      const closes = [start, ...future.map((c) => c.close)];
+      const flips = closes.slice(2).filter((c, i) => (c > closes[i + 1]) !== (closes[i + 1] > closes[i])).length;
+      const what = `Price changed direction ${flips} times and ended ${fmt(Math.abs(last - start))} ${up ? 'higher' : 'lower'}.`;
+      if (stance === 'unsure') return `You said you could not tell. ${what}`;
+      return (stance === 'holds') === up ? `${what} You called it, but nothing on the chart told you so.` : `${what} You called the other way.`;
+    },
+    takeaway: [
+      'A chart does not owe you an answer. Skipping one is a decision too. See how else it could have ended.',
+      'The same mess ended higher once and lower once. That is what “not enough to go on” looks like.',
+    ],
+  };
+}
+
+function worthWaiting(): LessonScript {
+  const day = (i: number) => WAITING_FROM + i;
+  const stops = numbered([13, 29].map(day), 'top');
+  const along = { fromIndex: day(9), toIndex: day(44), low: 89.4, high: 90.6 };
+  return {
+    missionId: 'waiting',
+    about: 'Worth waiting for: name the one thing you need to see before acting, then wait until it happens or does not',
+    history: waitingHistory, endings: waitingEndings, firstEnding: 'gaveWay', viewFrom: WAITING_FROM, priceRange: { min: 76, max: 98 },
+    lessonFrom: day(4),
+    lesson: [
+      { name: 'Two stops', shown: day(33), marks: stops, text: 'Price stopped at this height twice, at 1 and 2, and turned down.' },
+      {
+        name: 'The itch', shown: waitingHistory.length, marks: stops, text: 'Now it is climbing back towards it. What would you feel like doing?',
+        ask: [{ id: 'jump', label: 'Jump in before it goes' }, { id: 'wait', label: 'Wait for something first' }],
+      },
+      { name: 'Wait for what?', shown: waitingHistory.length, marks: stops, focus: { ...along, label: 'The height to watch', by: 'instructor' }, afterGuess: { jump: 'That pull is normal.', wait: 'Good. But wait for what?' }, text: 'Waiting only helps if you name one thing you want to see. For example: a day that ends above this height.' },
+      { name: 'Your turn', shown: waitingHistory.length, marks: stops, text: 'Going above during the day is not enough. Where the day ends is what counts. You take over from here.' },
+    ],
+    guidedOpening: { text: 'Mark the height to watch. Click along the tops of 1 and 2 to draw a line.', marks: stops, focus: { ...along, label: 'Click here' } },
+    opening: { text: 'Find the height where price stopped twice. Click there to draw a line.' },
+    level: 90, where: 'to the tops of 1 and 2.', marks: stops,
+    hints: {
+      mark: [{ text: 'Click anywhere along the tops of 1 and 2.', marks: stops, focus: { ...along, label: 'Click here' } }],
+      decide: [{ text: 'Pick something you will be able to see on the chart, so you know when it has happened.', marks: stops }],
+    },
+    accepted: 'Good, that is your line. What will you wait to see?',
+    answers: { breaks: 'A day that ends above it', holds: 'A day that turns back down from it', unsure: 'Nothing. I would act now' },
+    poked: 'Price went above your line, but ended the day back below it. Are you still waiting for the same thing?',
+    happened(future, price, stance) {
+      const signal = future.findIndex((c) => c.close > price), last = future[future.length - 1].close;
+      const pokes = future.slice(0, signal < 0 ? undefined : signal).filter((c) => c.high > price && c.close <= price).length;
+      const end = `It finished ${fmt(Math.abs(last - price))} ${last >= price ? 'above' : 'below'} your line.`;
+      const first = pokes ? ` Before that, price went above it ${pokes} ${pokes === 1 ? 'time' : 'times'} during the day and fell back.` : '';
+      if (stance === 'unsure') return `You did not wait. ${end}`;
+      if (stance === 'breaks') return signal < 0 ? `What you waited for never came: no day ended above your line. ${end}` : `What you waited for came on day ${signal + 1}: it ended above your line.${first} ${end}`;
+      return signal < 0 ? `It turned back down from your line, as you were waiting to see. ${end}` : `It did not turn back for good. On day ${signal + 1} it ended above your line. ${end}`;
+    },
+    takeaway: [
+      'Naming it first kept you from guessing on the days that only looked right. See how the same wait could have ended.',
+      'Same wait, two endings. When it never comes, doing nothing is a result too.',
+    ],
+  };
+}
+
 export const lessons: Partial<Record<MissionId, LessonScript>> = {
   'role-reversal': roleReversal(),
   'support-resistance': invisibleCeiling(),
+  'failed-breakout': falseBreakout(),
+  'insufficient-evidence': tooMessy(),
+  waiting: worthWaiting(),
 };

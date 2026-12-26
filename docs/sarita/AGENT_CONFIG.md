@@ -8,21 +8,21 @@ Platform constraint: output variables are **String** or **Enum** only, and each 
 
 ## A. Output variables
 
-Configure them in Sarita's canvas → **Variables** → **Output variables**. Reuse an existing variable where one exists: `topics_discussed`, `briefing_delivered` and `call_summary` already exist. Keep their names and replace their extraction prompts.
+Configure them in Sarita's canvas → **Variables** → **Output variables**. The live agent (version 6, confirmed 2026-12-26) already has `topics_asked`, `briefing_delivered` and `call_summary`. Keep those three names and replace their extraction prompts; add the other four. ChartSense reads `topics_asked` (and would also accept `topics_discussed`), and accepts `briefing_delivered` as `yes`/`no` or `true`/`false`, so the existing values keep working.
 
 | # | Name | Data type | Permitted values | Example |
 |---|---|---|---|---|
-| 1 | `topics_discussed` | String (existing) | Comma-separated, from: `candle_reading`, `support`, `resistance`, `role_reversal`, `failed_breakout`, `insufficient_evidence`, `waiting`. Empty if none | `support,resistance` |
+| 1 | `topics_asked` | String (existing) | Comma-separated, from: `candle_reading`, `support`, `resistance`, `role_reversal`, `failed_breakout`, `insufficient_evidence`, `waiting`. Empty if none | `support,resistance` |
 | 2 | `recommended_lesson` | Enum | `first`, `support-resistance`, `role-reversal`, `failed-breakout`, `insufficient-evidence`, `waiting`, `none` | `support-resistance` |
 | 3 | `practice_concepts` | String | Comma-separated concept IDs (same list as #1), at most 3, or empty | `support` |
-| 4 | `detected_language` | Enum | `en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`, `as-IN`, `unknown` (the 12 voice languages; the contract also accepts the other 11 ChartSense codes, but Sarita cannot speak them) | `hi-IN` |
+| 4 | `detected_language` | Enum | `en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`, `unknown` (Sarita's 11 configured languages) | `hi-IN` |
 | 5 | `learner_proficiency` | Enum | `new`, `beginner`, `developing`, `unknown` | `beginner` |
-| 6 | `briefing_delivered` | Enum (existing; was boolean) | `true`, `false` | `true` |
+| 6 | `briefing_delivered` | Enum (existing) | Keep the current `yes`, `no` | `yes` |
 | 7 | `call_summary` | String (existing) | At most 300 characters about "the learner", covering learning content only. No names, numbers, places or quotes | `The learner asked what a floor on a chart means and practised spotting one; still unsure when a level is broken.` |
 
 Ready-to-paste extraction prompts:
 
-**topics_discussed**
+**topics_asked**
 > List only the chart-reading concepts that were actually discussed in this call, as comma-separated IDs with no spaces, chosen only from: candle_reading, support, resistance, role_reversal, failed_breakout, insufficient_evidence, waiting. candle_reading = reading open/high/low/close of a candle; support = a floor where buying held before; resistance = a ceiling where selling held before; role_reversal = a broken level changing role; failed_breakout = price crossing a level and falling back; insufficient_evidence = recognising a chart does not support a conclusion; waiting = choosing to wait for confirmation. If none were discussed, return an empty string. Never invent other IDs.
 
 **recommended_lesson**
@@ -32,13 +32,13 @@ Ready-to-paste extraction prompts:
 > Up to three concept IDs, comma-separated with no spaces, that the learner should practise next, from: candle_reading, support, resistance, role_reversal, failed_breakout, insufficient_evidence, waiting. Prefer concepts the learner found confusing. Empty string if unclear.
 
 **detected_language**
-> The language code the learner mainly spoke in: en-IN, hi-IN, bn-IN, gu-IN, kn-IN, ml-IN, mr-IN, od-IN, pa-IN, ta-IN, te-IN or as-IN. Treat Hinglish as hi-IN. If unclear, unknown.
+> The language code the learner mainly spoke in: en-IN, hi-IN, bn-IN, gu-IN, kn-IN, ml-IN, mr-IN, od-IN, pa-IN, ta-IN or te-IN. Treat Hinglish as hi-IN. If unclear, unknown.
 
 **learner_proficiency**
 > The learner's chart-reading level from this call only: new (has never read a chart), beginner (knows candles but not levels), developing (uses support/resistance terms correctly), unknown (not enough to tell).
 
 **briefing_delivered**
-> true if Sarita explained what ChartSense is (a free practice simulator with fictional prices for learning to read charts, not a trading app) and how to start a lesson; otherwise false.
+> yes if Sarita explained what ChartSense is (a free practice simulator with fictional prices for learning to read charts, not a trading app) and how to start a lesson; otherwise no.
 
 **call_summary**
 > At most 300 characters. Describe only what the learner learned, asked about, or found difficult, written as "The learner…". Do not include names, phone numbers, ages, places, amounts of money, account or stock names, or quotes of what anyone said. If nothing about learning happened, return an empty string.
@@ -138,8 +138,8 @@ These come from the browser and are untrusted. The prompt treats them as hints o
 ## Review checklist for the owner
 
 1. Merge the **[RECONCILE]** sections with the current prompt and knowledge base.
-2. Create or update the 7 output variables (section A). Change `briefing_delivered` to an Enum of `true` and `false`.
+2. Update the extraction prompts of the 3 existing output variables (`topics_asked`, `briefing_delivered`, `call_summary`; keep their names and the `yes`/`no` values) and add the 4 new ones (section A).
 3. Add the 2 input variables.
-4. Set **Settings → Max call length** to 8 minutes.
+4. Set **Settings → Max call length** from the current 900 seconds to 480 seconds (8 minutes), the approved limit.
 5. Commit the agent, test it in the test agent, deploy the inbound line on the new version, and update `SARITA_APP_VERSION`.
 6. Send the developers a redacted webhook body from one phone call and one browser call (`docs/sarita/DASHBOARD_VALUES.md`).

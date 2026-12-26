@@ -94,6 +94,15 @@ The existing parser in `backend/sarita_calls.py` reads `topics_discussed` and `b
 5. The store has `durable` (voice issuance refuses an in-memory store in production) and `release_voice_session` (a provider failure after reservation still counts against the limit, because a timeout may already have opened a billable session).
 6. Provider-side maximum call duration exists (agent Settings, up to 60 minutes); the owner sets it to 8 minutes. Until then only the browser-side limit applies.
 
+## 3b. Live agent facts (owner, from Sarvam, 2026-12-26)
+
+- Agent `Trading-Bud-4013cd7f-1a6b`, inbound deployment `Trading-Bud-b6ffae2d-d70a`, published version 6, active, phone number configured.
+- **11 voice languages**: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Tamil, Telugu, Punjabi, Odia, Marathi, with automatic switching. This replaces the 12 in 3a; Assamese is not configured (and not in the SDK). ChartSense keeps 23 interface languages and labels the rest as text-only.
+- **Existing output variables**: `call_summary`, `briefing_delivered` (values `yes`/`no`), `topics_asked`. The webhook parser reads `topics_asked` (falling back from `topics_discussed`) and normalises `briefing_delivered` from yes/no/true/false or a boolean. The other four variables in section 3 are proposals until the owner adds them.
+- **Maximum session duration** is currently 900 seconds on Sarvam; the approved limit is 480. Until the owner changes it, Sarvam enforces 15 minutes and the browser enforces 8.
+- 13 knowledge bases; 2 are scanned images without extractable text and need remediation (OCR or re-upload as text).
+- An anonymised webhook example is a fixture only, not evidence of a received live webhook. Web SDK availability is unverified; browser voice stays hidden until a live session succeeds.
+
 ## 4. HTTP routes
 
 Existing routes keep their contracts (`docs/API_CONTRACTS.md`, `docs/AUTH_PROGRESS.md`). New or changed routes:

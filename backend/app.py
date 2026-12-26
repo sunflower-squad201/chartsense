@@ -1,9 +1,12 @@
 """Local ChartSense application API."""
 
+import logging
 from typing import Annotated, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .analytics_store import router as analytics_router
@@ -18,7 +21,20 @@ from .sarvam_language import AUDIO_CODECS, LANGUAGES, detect_language, transcrib
 from .sarvam_provider import ProviderError, generate_reply
 from .sarvam_speech import VOICES, speak
 
+logger = logging.getLogger("chartsense")
 app = FastAPI(title="ChartSense")
+
+
+@app.exception_handler(SQLAlchemyError)
+async def storage_unavailable(request: Request, exc: SQLAlchemyError):
+    """A database failure (unreachable, or a migration not applied) is a 503, never a bare 500.
+
+    Callers fall back (the frontend offers text learning; Sarvam retries a webhook).
+    Driver messages can contain a DSN or parameters, so only the error type is logged.
+    """
+    logger.warning("storage unavailable on %s: %s", request.url.path, type(exc).__name__)
+    return JSONResponse({"detail": {"code": "storage_unavailable"}}, status_code=503, headers={"Cache-Control": "no-store"})
+
 app.include_router(market_router)
 app.include_router(sarita_router)
 app.include_router(sarita_voice_router)

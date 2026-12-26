@@ -39,7 +39,7 @@ Set the following **runtime-only** environment values in the hosting dashboard
 | `SUPABASE_PUBLISHABLE_KEY` | Same public project key as the frontend; backend verifies access tokens with Supabase Auth |
 | `SARVAM_API_KEY` | Private server-side speech/translation/chat credential |
 | `SARITA_VOICE` | Optional instructor narration voice identifier |
-| `SARITA_AGENT_ID` | Existing Sarita agent ID (backend default available) |
+| `SARITA_AGENT_ID` | Existing Sarita agent ID (required for signed webhook verification) |
 | `SARITA_DEPLOYMENT_ID` | Optional inbound deployment ID; required for signed webhook handling |
 | `SARITA_WEBHOOK_SECRET` | Optional saved webhook signing secret, including the full prefix |
 | `PORT` | Provided by host if applicable; defaults to 8000 |

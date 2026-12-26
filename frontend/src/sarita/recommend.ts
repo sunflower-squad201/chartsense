@@ -52,9 +52,10 @@ export function validateRecommendation(raw: unknown): Recommendation {
   };
 }
 
-export async function requestRecommendation(turns: readonly Turn[], language: string | null, lessonContext: LessonId | null, fetcher: Fetcher = fetch): Promise<Recommendation> {
+/** `headers`: X-ChartSense-Guest always, plus the Supabase bearer when signed in (same as voice issuance). */
+export async function requestRecommendation(turns: readonly Turn[], language: string | null, lessonContext: LessonId | null, headers: Record<string, string>, fetcher: Fetcher = fetch): Promise<Recommendation> {
   const body = { turns: trimTurns(turns), language, lesson_context: lessonContext };
-  return validateRecommendation(await requestJson('/api/sarita/recommend', { method: 'POST', body }, fetcher, 30_000));
+  return validateRecommendation(await requestJson('/api/sarita/recommend', { method: 'POST', body, headers }, fetcher, 30_000));
 }
 
 /**

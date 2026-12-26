@@ -3,6 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Candle, type CoachReply, type MissionId, type Phase, type Session, type Stance, type Summary } from '../api';
 import type { ChartPoint, Drawing, PinnedNote, Tool } from '../chart/MarketChart';
 import { daily, isWeekly, type Timeframe } from '../chart/timeframes';
+import { LESSON_CONCEPTS, type LessonId } from '../catalog';
+import { assess } from '../learning/assess';
+import { accessToken } from '../learning/account';
+import { newAttempt, recordAttempt, type SaveState } from '../learning/attempts';
+import { trackLearning } from '../sarita/events';
 
 /** The three answers, worded for the side price is coming from. */
 export const answersFor = (above: boolean): { id: Stance; label: string }[] => [
@@ -14,6 +19,8 @@ export const answersFor = (above: boolean): { id: Stance; label: string }[] => [
 const SEEN = (id: MissionId) => `chartsense.lesson-seen.${id}`;
 export const lessonSeen = (id: MissionId) => { try { return localStorage.getItem(SEEN(id)) === '1'; } catch { return false; } };
 const markSeen = (id: MissionId) => { try { localStorage.setItem(SEEN(id), '1'); } catch { /* private window: it simply shows again */ } };
+/** "Practise on my own" from a recommendation: open straight at the learner's turn. */
+export const skipLessonIntro = (id: LessonId) => { if (id !== 'first') markSeen(id); };
 const DONE = (id: MissionId) => `chartsense.lesson-done.${id}`;
 export const lessonDone = (id: MissionId) => { try { return localStorage.getItem(DONE(id)) === '1'; } catch { return false; } };
 const markDone = (id: MissionId) => { try { localStorage.setItem(DONE(id), '1'); } catch { /* offered again */ } };
@@ -21,7 +28,7 @@ export type DrawTool = 'hline' | 'trend' | 'zone';
 export interface LogEntry { who: 'you' | 'instructor'; text: string }
 
 /** All mission state and rules of progression. Knows nothing about layout. */
-export function useSession(missionId: MissionId, onLanguage: (code?: string) => void) {
+export function useSession(missionId: MissionId, onLanguage: (code?: string) => void, learningSession?: () => string | null) {
   const [session, setSession] = useState<Session | null>(null);
   const [failed, setFailed] = useState('');
   const [phase, setPhase] = useState<Phase>('mark');
@@ -42,6 +49,11 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
   const [notes, setNotes] = useState<PinnedNote[]>([]);
   const [checkIn, setCheckIn] = useState(false);
   const [hints, setHints] = useState(0);
+  /** Every hint in this run of the lesson, for the attempt record (`hints` restarts per phase). */
+  const hintsTotal = useRef(0);
+  /** What the line review said about the learner's line: grounded, or kept anyway. Null until reviewed. */
+  const grounded = useRef<boolean | null>(null);
+  const [saved, setSaved] = useState<SaveState | null>(null);
   /** Position in the lesson, or null once the learner has taken over. */
   const [beatAt, setBeatAt] = useState<number | null>(null);
   /** Bumped to bring the chart back to the default view when words refer to what is in it. */
@@ -122,6 +134,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
       setSession(s); setDays(s.history); setCursor(s.history.length); setTimeframe(daily);
       setPhase(s.line ? 'mark' : 'decide'); setDrawTool(null); setLevelRaw(null); setDoubted(false); setDrawings([]); setPending(null);
       setStance(null); setReason(''); setNotes([]); setCheckIn(false); setHints(0); setEndings([]); setLog([]);
+      hintsTotal.current = 0; grounded.current = null; setSaved(null);
       speak(s.opening);
       setAsking(false); setAnswered(null);
       if (!lessonSeen(missionId)) { setLessonShown(s.lessonFrom); setBeatAt(0); setPlaying(true); } else { setBeatAt(null); setPlaying(false); }
@@ -158,6 +171,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     const r = await api.reviewLevel(session.id, level);
     said(`Line at ${level.toFixed(1)}`);
     if (!r.grounded && !insist) { speak(r); setDoubted(true); return; }
+    grounded.current = r.grounded;
     speak(r.grounded ? r : { text: 'Okay, your line stays. What do you think price does next?' });
     setPhase('decide');
     setHints(0);
@@ -168,6 +182,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     const label = answers.find((s) => s.id === stance)!.label;
     const r = await api.commitView(session.id, { stance, reason: reason.trim() });
     said(reason.trim() ? `${label}. ${reason.trim()}` : label);
+    void saveAttempt(stance, reason);
     setNotes([{ afterDay: start, title: label, words: reason.trim() }]);
     setCursor(start);
     speak(r);
@@ -245,7 +260,25 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     home();
     speak(await api.hint(session.id, phase, hints));
     setHints((h) => h + 1);
+    hintsTotal.current++;
+    trackLearning({ name: 'hint_requested', lesson: missionId, phase });
   });
+
+  /**
+   * The learner's call is one practice attempt: assessed from what they did before anything was
+   * uncovered (learning/assess.ts), kept in this browser, and saved to their account when signed in.
+   * The reason text is used only to see that one was given; it is never stored or sent.
+   */
+  const saveAttempt = async (chosen: Stance, why: string) => {
+    const assessment = assess({ lesson: missionId, stance: chosen, lineGrounded: session?.line ? grounded.current : null, reason: why });
+    const body = newAttempt({ lesson: missionId, stance: chosen, hints: hintsTotal.current, concepts: LESSON_CONCEPTS[missionId], assessment, sessionId: learningSession?.() });
+    trackLearning({ name: 'practice_attempted', lesson: missionId, assessment, hints_used: body.hints_used });
+    try {
+      const where = await recordAttempt(body, missionId, { store: localStorage, token: await accessToken() });
+      setSaved(where);
+      trackLearning({ name: 'progress_saved', where });
+    } catch { setSaved('browser'); }
+  };
 
   const otherEnding = () => run(async () => {
     if (!session) return;
@@ -286,7 +319,7 @@ export function useSession(missionId: MissionId, onLanguage: (code?: string) => 
     say: (answered ?? (beat ? { ...beat, text: settling && beat.afterGuess ? 'Let\'s see…' : spoken } : say)) as CoachReply & { quiet?: boolean }, busy, total, start, days: useMemo(() => days.slice(0, beat ? lessonShown : cursor), [days, beat, lessonShown, cursor]), revealed: days.length, cursor,
     timeframe, setTimeframe, tool, drawTool, setDrawTool: (t: DrawTool | null) => { setPlaying(false); setDrawTool(t); setPending(null); },
     level, setLevel, doubted, keepLevel, drawings, pending, point, undo, canUndo: !!pending || drawings.length > 0,
-    stance, setStance, reason, setReason, commit, notes, checkIn, answer, next, back, playOn, running, drawShape, moveTo, hint, hints, endings, otherEnding, restart: load,
+    stance, setStance, reason, setReason, commit, notes, saved, checkIn, answer, next, back, playOn, running, drawShape, moveTo, hint, hints, endings, otherEnding, restart: load,
   };
 }
 export type SessionState = ReturnType<typeof useSession>;

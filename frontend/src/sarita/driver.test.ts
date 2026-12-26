@@ -38,14 +38,19 @@ describe('the official SDK, as ChartSense configures it', () => {
     expect(options.customHeaders).toEqual({ 'X-ChartSense-Guest': 'g', Authorization: 'Bearer t' });
     expect(options.config).toMatchObject({ interaction_type: 'call', input_sample_rate: 16000, output_sample_rate: 16000, agent_variables: vars });
     expect(options.config).not.toHaveProperty('initial_language_name');
+    expect(options.config).toMatchObject({ user_identifier: 'chartsense-web', user_identifier_type: 'custom' });
+    expect(options.config).not.toHaveProperty('initial_bot_message');
+    expect(options.config).not.toHaveProperty('initial_state_name');
     expect(options.audioInterface).toBeInstanceOf(sdk.module.BrowserAudioInterface);
   });
 
   it('passes a hand-picked language by the name the SDK accepts, and omits languages it does not list', async () => {
     await sdkDriver({ headers: {}, agentVariables: vars, initialLanguage: 'hi-IN', onEvent: vi.fn() });
     await sdkDriver({ headers: {}, agentVariables: vars, initialLanguage: 'ur-IN', onEvent: vi.fn() });
+    await sdkDriver({ headers: {}, agentVariables: vars, initialLanguage: 'as-IN', onEvent: vi.fn() });
     expect(sdk.instances[0].options.config.initial_language_name).toBe('Hindi');
     expect(sdk.instances[1].options.config).not.toHaveProperty('initial_language_name');
+    expect(sdk.instances[2].options.config).not.toHaveProperty('initial_language_name');
     expect(sdkLanguageName('od-IN')).toBe('Odia');
   });
 

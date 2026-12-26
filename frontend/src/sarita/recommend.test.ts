@@ -44,10 +44,11 @@ describe('sending the conversation (4.3)', () => {
   });
   it('posts to /api/sarita/recommend and validates the reply', async () => {
     const fetcher = vi.fn(async () => ok({ recommended_lesson: 'not-a-lesson' }));
-    const r = await requestRecommendation([{ role: 'learner', text: 'hi' }], 'hi-IN', 'waiting', fetcher);
+    const r = await requestRecommendation([{ role: 'learner', text: 'hi' }], 'hi-IN', 'waiting', { 'X-ChartSense-Guest': 'g', Authorization: 'Bearer t' }, fetcher);
     expect(r.recommended_lesson).toBeNull();
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/sarita/recommend');
+    expect(init.headers).toMatchObject({ 'X-ChartSense-Guest': 'g', Authorization: 'Bearer t' });
     expect(JSON.parse(init.body as string)).toEqual({ turns: [{ role: 'learner', text: 'hi' }], language: 'hi-IN', lesson_context: 'waiting' });
   });
   it('the preview recommender only returns catalogue lessons, or none', () => {

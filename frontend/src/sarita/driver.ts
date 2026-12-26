@@ -10,6 +10,7 @@
  */
 import type { VoiceFailure } from './events';
 import { apiRoot } from '../learning/account';
+import { sdkLanguageName } from './voiceLanguages';
 
 export type DriverEvent =
   | { type: 'listening' } | { type: 'thinking' } | { type: 'speaking' }
@@ -45,12 +46,7 @@ export function classify(error: unknown): VoiceStartError {
   return new VoiceStartError('provider');
 }
 
-/** The 11 language names the SDK's `initial_language_name` accepts (SarvamToolLanguageName). */
-const SDK_LANGUAGE: Record<string, string> = {
-  'en-IN': 'English', 'hi-IN': 'Hindi', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam',
-  'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
-};
-export const sdkLanguageName = (code: string): string | undefined => SDK_LANGUAGE[code];
+export { sdkLanguageName };
 
 const CONNECT_TIMEOUT_S = 15;
 
@@ -66,7 +62,8 @@ export const sdkDriver: DriverFactory = async ({ headers, initialLanguage, agent
     audioInterface: new sdk.BrowserAudioInterface(),
     config: {
       org_id: 'server', workspace_id: 'server', app_id: 'server',
-      user_identifier: 'chartsense-browser', user_identifier_type: 'custom',
+      // Untrusted placeholders: the server substitutes the hashed identity. No initial_bot_message or initial_state_name.
+      user_identifier: 'chartsense-web', user_identifier_type: 'custom',
       interaction_type: sdk.InteractionType.CALL, input_sample_rate: 16000, output_sample_rate: 16000,
       agent_variables: agentVariables,
       ...(language ? { initial_language_name: language as never } : {}),

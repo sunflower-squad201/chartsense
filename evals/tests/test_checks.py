@@ -213,6 +213,13 @@ class Fixtures(unittest.TestCase):
         nulls = [c for c in self.cases["recommendation"] if None in next(s for s in c["checks"] if s["type"] == "rec_lesson")["accept"]]
         self.assertGreaterEqual(len(nulls), 3)
 
+    def test_sarita_cases_stay_in_voice_languages(self):
+        # Sarita voice supports 12 languages (Agent 2, PR #2).
+        voice = {"en-IN", "hi-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN", "as-IN"}
+        for c in self.cases["sarita"]:
+            if c["language"] is not None:
+                self.assertIn(c["language"], voice, c["id"])
+
     def test_multilingual_covers_same_questions(self):
         concepts = {}
         for c in self.cases["multilingual"]:
@@ -234,6 +241,28 @@ class Fixtures(unittest.TestCase):
 
 
 class RunnerOffline(unittest.TestCase):
+    def test_recommend_sends_guest_token(self):
+        calls = []
+
+        def fake_post(url, body, timeout, headers=None):
+            calls.append((url, headers))
+            if url.endswith("/api/sarita/guest"):
+                return 200, {"guest_token": "g-test", "expires_at": "x"}, 1.0
+            return 200, dict(VALID, recommended_lesson=None, topics_discussed=[], practice_concepts=[], detected_language="en-IN"), 5.0
+
+        original = R.post_json
+        R.post_json, R._guest_tokens = fake_post, {}
+        try:
+            case = next(c for c in R.load_cases("recommendation") if c["id"] == "rec-null-bare-hello")
+            args = type("A", (), {"base_url": "http://x", "timeout": 1.0, "detect": "none"})()
+            record = R.run_case(case, args, R.load_contexts(), CATALOG, None)
+        finally:
+            R.post_json, R._guest_tokens = original, {}
+        self.assertEqual(calls[0][0], "http://x/api/sarita/guest")
+        self.assertEqual(calls[1][1], {"X-ChartSense-Guest": "g-test"})
+        self.assertTrue(record["passed"])
+        self.assertNotIn("g-test", json.dumps(record))
+
     def _record(self, cid, checks, status="ok"):
         return {"id": cid, "suite": "instructor", "status": status, "reply": "x", "checks": [{"name": n, "passed": p, "detail": ""} for n, p in checks]}
 

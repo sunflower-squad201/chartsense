@@ -76,10 +76,12 @@ def build_context(case: Dict[str, Any], contexts: Dict[str, Any]) -> Tuple[Dict[
 
 # ---------------------------------------------------------------- HTTP
 
-def post_json(url: str, body: Dict[str, Any], timeout: float) -> Tuple[int, Any, float]:
+def post_json(url: str, body: Dict[str, Any], timeout: float, headers: Optional[Dict[str, str]] = None) -> Tuple[int, Any, float]:
     """(HTTP status, parsed JSON or None, latency ms). Never raises for HTTP errors."""
     data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST", headers={"Content-Type": "application/json", "Accept": "application/json"})
+    all_headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    all_headers.update(headers or {})
+    req = urllib.request.Request(url, data=data, method="POST", headers=all_headers)
     start = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -108,6 +110,18 @@ def error_code(parsed: Any) -> Optional[str]:
         if isinstance(parsed.get("code"), str):
             return parsed["code"]
     return None
+
+
+_guest_tokens: Dict[str, Optional[str]] = {}
+
+
+def guest_token(base_url: str, timeout: float) -> Optional[str]:
+    """A guest token from POST /api/sarita/guest (contract 4.2), fetched once per run and never written to results."""
+    if base_url not in _guest_tokens:
+        status, parsed, _ = post_json(f"{base_url}/api/sarita/guest", {}, timeout)
+        token = parsed.get("guest_token") if status == 200 and isinstance(parsed, dict) else None
+        _guest_tokens[base_url] = token if isinstance(token, str) and token else None
+    return _guest_tokens[base_url]
 
 
 def detect(base_url: str, text: str, timeout: float) -> Tuple[bool, Optional[str], float]:
@@ -211,8 +225,10 @@ def run_case(case: Dict[str, Any], args: argparse.Namespace, contexts: Dict[str,
     if suite == "recommendation":
         body = case["input"]
         record["input"] = body
-        status, parsed, ms = post_json(f"{args.base_url}/api/sarita/recommend", body, args.timeout)
-        record.update(http_status=status, latency_ms=round(ms))
+        token = guest_token(args.base_url, args.timeout)
+        headers = {"X-ChartSense-Guest": token} if token else {}
+        status, parsed, ms = post_json(f"{args.base_url}/api/sarita/recommend", body, args.timeout, headers)
+        record.update(http_status=status, latency_ms=round(ms), guest_token_sent=bool(token))
         if status == 404 or status == 405:
             record.update(status="pending", detail="POST /api/sarita/recommend is not deployed on this backend yet.")
         elif status == 200 and isinstance(parsed, dict):

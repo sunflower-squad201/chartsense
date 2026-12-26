@@ -7,6 +7,7 @@ ChartSense teaches complete beginners in India to read a price chart, in their o
 ## What is in it
 
 - **Welcome page.** It opens first in each new browser session, and at `/welcome`. From there a visitor can start a lesson, ask Sarita, or open the charts.
+- **Log in / Sign up first.** When accounts are configured, every welcome choice asks the learner to sign up or log in (Google or email), then continues to what they chose, including after the Google redirect. **Continue without an account** remains as an escape.
 - **Six playable lessons:**
   - Your first chart
   - The invisible ceiling (resistance)
@@ -125,6 +126,15 @@ npx vercel@latest deploy --prod
 
 A Docker image that serves both from one container is also available (`Dockerfile`, see [deployment](docs/DEPLOYMENT.md)).
 
+### Auto-deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs on every push. It runs the backend and frontend tests, then deploys only if they pass:
+
+- `main` goes to production (https://learnchartsense.vercel.app).
+- Any other branch gets a preview link. Previews have no environment variables, so their AI features are off.
+
+It needs three repository secrets: `VERCEL_TOKEN` (create one at vercel.com/account/settings/tokens), and `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json`). Set them with `gh secret set <NAME>`. App secrets stay in Vercel; `vercel pull` fetches them at build time.
+
 ## Tests
 
 From the repository root:
@@ -152,8 +162,11 @@ PYTHONPATH=. .venv/bin/python evals/tools/translation_compare.py hi-IN bn-IN ta-
 - Analytics stored in Supabase
 
 **Needs owner configuration:**
-- Google sign-in (the redirect URIs above)
+- A full Google sign-in round trip (the redirect settings are done)
+- The `VERCEL_TOKEN` repository secret, for auto-deploy
 - Sarita in the browser (Sarvam org ID, workspace ID and Voice Agents key)
 - The Sarita webhook secret
 
 **Local only:** real Kraken prices, until permission is granted.
+
+For the full state of the product, open items and next ideas, see [docs/PROGRESS.md](docs/PROGRESS.md).

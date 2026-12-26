@@ -9,7 +9,9 @@ import type { SessionState } from './useSession';
 export function Coach({ s, lesson, context, onLeave }: { s: SessionState; lesson: string; context: string; onLeave(): void }) {
   const { aloud, setAloud } = s;
   const { t, language } = useLanguage();
-  useReadAloud(s.say.quiet || (s.beat?.ask && s.settling) ? '' : t(s.say.text), aloud && language.voice, language.code);
+  const translated = t(s.say.text);
+  const narrationReady = language.code === 'en-IN' || translated !== s.say.text || !!s.answered;
+  useReadAloud(s.say.quiet || (s.beat?.ask && s.settling) || !narrationReady ? '' : translated, aloud, language.code);
   const drawing = s.drawTool && (s.pending ? 'Click where it should end.' : s.drawTool === 'hline' ? 'Click the price you want to mark.' : `${s.drawTool === 'zone' ? 'Drag a box' : 'Drag a line'} on the chart, or tap two points.`);
   const answering = s.asking && !!s.answered;
   const result = s.phase === 'done' && !s.beat && !s.answered ? s.endings[s.endings.length - 1] : undefined;
@@ -18,7 +20,7 @@ export function Coach({ s, lesson, context, onLeave }: { s: SessionState; lesson
   const where = s.asking ? 'Your question' : drawing ? 'Drawing' : yours ? 'Your turn' : paused ? 'Paused. The chart is yours' : s.beat ? 'Watch' : 'Result';
   return (
     <section className="coach" aria-label="Instructor">
-      <div className="coach-head"><strong>Sarita</strong><button className="tool" aria-pressed={aloud} disabled={!language.voice} onClick={() => setAloud(!aloud)}>{t(aloud ? 'Voice on' : 'Voice off')}</button></div>
+      <div className="coach-head"><strong>Sarita</strong><button className="tool" aria-pressed={aloud} onClick={() => setAloud(!aloud)}>{t(aloud ? 'Voice on' : 'Voice off')}</button></div>
       <p className="context">{t(context)}</p>
       <div className="message">
         <p className={`where${yours && !s.asking ? ' yours' : ''}`}>{t(where)}</p>

@@ -26,6 +26,8 @@ const $ = <T extends HTMLElement = HTMLElement>(i: string) => root.querySelector
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v)),mix=(a:number,b:number,k:number)=>a+(b-a)*k;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rs=(n:number)=>'₹'+(Math.round(n*10)/10);
+// Translations are external data, not trusted SVG markup.
+const xmlText=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 /* ---- Made-up prices. A practice day runs 9:00 to 17:00, so 1 day = 2 x 4 hours = 4 x 2 hours. ---- */
 const path=(pts:number[][])=>Array.from({length:33},(_,i)=>{const k=Math.max(1,pts.findIndex(p=>p[0]>=i)),[a,b]=pts[k-1],[c,d]=pts[k];return mix(b,d,(i-a)/(c-a))});
@@ -66,7 +68,7 @@ function paint(){
       const by=ph+4,n=S.one?1:2**Math.round(S.t),name=[T(['1 din','1 day']),T(['4 ghante','4 hours']),T(['2 ghante','2 hours'])];
       o+=`<g opacity="${f}"><path d="M${L} ${by}v7H${L+w}v-7" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`;
       if(w>150){o+=`<text x="${L}" y="${by+24}" text-anchor="middle">9:00</text><text x="${L+w}" y="${by+24}" text-anchor="middle">17:00</text>`}
-      o+=`<text class="lab" x="${cx}" y="${by+(w>150?26:27)}" text-anchor="middle" style="fill:var(--ink)">${n===1?name[0]:T([`1 din = ${n} × ${name[Math.log2(n)]}`,`1 day = ${n} × ${name[Math.log2(n)]}`])}</text></g>`;
+      o+=`<text class="lab" x="${cx}" y="${by+(w>150?26:27)}" text-anchor="middle" style="fill:var(--ink)">${xmlText(n===1?name[0]:`${name[0]} = ${n} × ${name[Math.log2(n)]}`)}</text></g>`;
       if(S.trail>.01){const m=S.dot,pt=(i:number)=>`${L+w*i/32} ${y(p[i])}`,wh=Math.floor(m),q=Array.from({length:wh+1},(_,i)=>pt(i));
         const end=m<32?[L+w*m/32,y(mix(p[wh],p[Math.min(32,wh+1)],m-wh))]:[L+w,y(p[32])];
         o+=`<path d="M${q.join('L')}L${end.join(' ')}" fill="none" stroke="var(--learner)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="${S.trail}"/>`;
@@ -77,8 +79,8 @@ function paint(){
     if(S.hit&&p&&S.stop!=null){const stop=S.stop,i=p.findIndex(v=>v<=stop);if(i>0){const xi=i-1+(p[i-1]-S.stop)/(p[i-1]-p[i]),n=S.one?1:2**Math.round(S.t),hx=n>1?L+w/n*(Math.floor(Math.min(xi,31.9)*n/32)+.5):cx;o+=`<circle cx="${hx}" cy="${y(S.stop)}" r="${mix(26,11,S.hit)}" fill="none" stroke="var(--learner)" stroke-width="4" opacity="${S.hit}"/>`}}
   }
   if(S.marks)for(const i of TURNS)o+=`<g opacity="${S.marks}"><path d="M${x(i)-9} ${y(days[i].l)+22}l9 -11 9 11" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-  if(S.entry){o+=`<path d="M0 ${y(ENTRY)}H${pw}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5"/><rect x="${pw+2}" y="${y(ENTRY)-12}" width="50" height="24" rx="5" fill="var(--ink)"/><text x="${pw+27}" y="${y(ENTRY)+5}" text-anchor="middle" style="fill:var(--paper)">₹104</text>`;if(S.zoom>.5)o+=`<text class="lab" x="12" y="${y(ENTRY)-8}" style="fill:var(--ink)">${T(['Yahan kharida','Bought here'])}</text>`}
-  if(S.stop!=null){const s=y(S.stop),g=ENTRY-S.stop;o+=`<path d="M0 ${s}H${pw}" stroke="var(--learner)" stroke-width="3"/><text class="lab" x="12" y="${s+20}" style="fill:var(--learner)">Stop loss · ${T([`nuksaan lagbhag ${rs(g)}`,`lose about ${rs(g)}`])}</text><rect x="${pw+2}" y="${s-12}" width="50" height="24" rx="5" fill="var(--learner)"/><text x="${pw+27}" y="${s+5}" text-anchor="middle" style="fill:var(--on-learner)">${rs(S.stop!)}</text>`}
+  if(S.entry){o+=`<path d="M0 ${y(ENTRY)}H${pw}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 5"/><rect x="${pw+2}" y="${y(ENTRY)-12}" width="50" height="24" rx="5" fill="var(--ink)"/><text x="${pw+27}" y="${y(ENTRY)+5}" text-anchor="middle" style="fill:var(--paper)">₹104</text>`;if(S.zoom>.5)o+=`<text class="lab" x="12" y="${y(ENTRY)-8}" style="fill:var(--ink)">${xmlText(T(['Yahan kharida','Bought here']))}</text>`}
+  if(S.stop!=null){const s=y(S.stop),g=ENTRY-S.stop;o+=`<path d="M0 ${s}H${pw}" stroke="var(--learner)" stroke-width="3"/><text class="lab" x="12" y="${s+20}" style="fill:var(--learner)">${xmlText(T(['Stop loss','Stop loss']))} · ${xmlText(T(['nuksaan lagbhag','lose about']))} ${rs(g)}</text><rect x="${pw+2}" y="${s-12}" width="50" height="24" rx="5" fill="var(--learner)"/><text x="${pw+27}" y="${s+5}" text-anchor="middle" style="fill:var(--on-learner)">${rs(S.stop!)}</text>`}
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o;
   const cx=x(S.focus),half=spread(S.t)/2+30,gy=(y(days[S.focus].h)+y(days[S.focus].l))/2;
   for(const[b,s]of[[$('gl'),-1],[$('gr'),1]] as const){b.hidden=!S.grip;b.style.left=cx+s*half+'px';b.style.top=gy+'px';b.classList.toggle('nudge',S.t<.05)}

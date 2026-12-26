@@ -11,6 +11,7 @@ interface Value {
   chosen: boolean;
   /** The learner chose a language by hand, which wins over detection from then on. */
   choose(code: string): void;
+  enableAuto(): void;
   /** The backend recognised the language of something the learner said or typed. */
   heard(code?: string): void;
   /** English in, the learner's language out. Shows English until the translation arrives. */
@@ -26,20 +27,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState<string[]>([SOURCE]);
   const [done, setDone] = useState<Record<string, Record<string, string>>>({});
   const byHand = useRef((() => { try { return localStorage.getItem(CHOSEN) === '1'; } catch { return false; } })());
-  const waiting = useRef(new Set<string>());
+  const [chosen, setChosen] = useState(() => byHand.current);
+  const waiting = useRef(new Map<string, Set<string>>());
   const asked = useRef(new Set<string>());
 
   useEffect(() => { api.replyLanguages().then(setReady, () => {}); }, []);
-  const change = useCallback((next: string) => { setCode(next); try { localStorage.setItem(KEY, next); } catch { /* not remembered */ } }, []);
+  const change = useCallback((next: string) => { if (!languages.some(l => l.code === next)) return; setCode(next); try { localStorage.setItem(KEY, next); } catch { /* not remembered */ } }, []);
 
   /** Any component can ask during render, so gather one tick's worth and send it as a single request. */
   const request = useCallback((text: string, to: string) => {
     asked.current.add(`${to}|${text}`);
-    waiting.current.add(text);
-    if (waiting.current.size > 1) return;
+    const batch = waiting.current.get(to) ?? new Set<string>();
+    batch.add(text);
+    waiting.current.set(to, batch);
+    if (batch.size > 1) return;
     setTimeout(() => {
-      const texts = [...waiting.current];
-      waiting.current.clear();
+      const texts = [...batch];
+      waiting.current.delete(to);
       api.translate(texts, to).then(
         (out) => setDone((d) => ({ ...d, [to]: { ...d[to], ...Object.fromEntries(texts.map((x, i) => [x, out[i]])) } })),
         () => texts.forEach((x) => asked.current.delete(`${to}|${x}`)),
@@ -50,8 +54,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Value>(() => ({
     language: languages.find((l) => l.code === code) ?? languages[0],
     ready,
-    chosen: byHand.current,
-    choose: (c) => { byHand.current = true; try { localStorage.setItem(CHOSEN, '1'); } catch { /* not remembered */ } change(c); },
+    chosen,
+    choose: (c) => { byHand.current = true; setChosen(true); try { localStorage.setItem(CHOSEN, '1'); } catch { /* not remembered */ } change(c); },
+    enableAuto: () => { byHand.current = false; setChosen(false); try { localStorage.removeItem(CHOSEN); } catch { /* not remembered */ } },
     heard: (c) => { if (c && !byHand.current && ready.includes(c)) change(c); },
     t: (text) => {
       if (code === SOURCE || !text) return text;
@@ -59,7 +64,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       if (hit === undefined && !asked.current.has(`${code}|${text}`)) request(text, code);
       return hit ?? text;
     },
-  }), [code, ready, done, change, request]);
+  }), [code, ready, done, change, request, chosen]);
   useEffect(() => { document.documentElement.lang = code; }, [code]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -72,13 +77,13 @@ export const useLanguage = () => {
 
 /** Only for overriding: the language is normally picked up from what the learner says. */
 export function LanguageMenu() {
-  const { language, ready, choose, t } = useLanguage();
+  const { language, ready, chosen, choose, enableAuto, t } = useLanguage();
   return (
-    <Menu label={t('Language Sarita replies in')} tall
+    <Menu label={t('Choose a learning language')} tall
       button={<><svg className="globe" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M2.5 10h15M10 2.5c5 5 5 10 0 15M10 2.5c-5 5-5 10 0 15" /></svg><span>{language.own}</span></>}
-      items={[...languages].sort((a, b) => Number(ready.includes(b.code)) - Number(ready.includes(a.code))).map((l) => ({
-        id: l.code, label: l.own, short: l.own === l.name ? undefined : l.name, checked: l.code === language.code, disabled: !ready.includes(l.code),
-        group: ready.includes(l.code) ? t('Available') : t('Works once Sarvam is connected'), onPick: () => choose(l.code),
-      }))} />
+      items={[{ id: 'auto', label: t('Detect automatically'), checked: !chosen, onPick: enableAuto }, ...[...languages].sort((a, b) => Number(ready.includes(b.code)) - Number(ready.includes(a.code))).map((l) => ({
+        id: l.code, label: l.own, short: l.own === l.name ? undefined : l.name, checked: chosen && l.code === language.code,
+        group: ready.includes(l.code) ? t('Available') : t('Translation requires a connection'), onPick: () => choose(l.code),
+      }))]} />
   );
 }

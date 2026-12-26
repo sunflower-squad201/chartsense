@@ -687,3 +687,9 @@ button:disabled { cursor: default; }
 .fv-foot .fv-voice { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .fv-voice svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fv-voice svg path:first-child { fill: currentColor; }
+
+/* Keep the language override available during the first lesson without overflowing narrow screens. */
+.fv-foot { flex-wrap: wrap; }
+.fv-switches { gap: 12px; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.fv-foot .menu-button { text-decoration: none; }
+.fv-foot .menu-list { bottom: calc(100% + 8px); top: auto; left: auto; right: 0; }

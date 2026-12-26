@@ -76,7 +76,7 @@ All of Sarita's lines are in `first/script.ts`: Hinglish, English, and the Devan
 - Lines advance by themselves, and tapping the text skips ahead. The progress bars replay a part.
 - Reduced motion, visible focus and 44 px targets are kept.
 
-The lines are hand-written in Hinglish and English. Every other language is translated from the English one. Hindi in Devanagari currently shows Hinglish here, with a link to switch.
+The lines are hand-written in English, Hinglish and Devanagari. Hindi displays the Devanagari script; Hinglish is an explicit optional toggle in the Hindi first visit. Other languages translate from the English source. The first visit offers the global language menu (all 23 locales, with an automatic detection reset). Narration tries Bulbul only in its configured locales, then the device voice, and retains text if audio cannot play. Translation fluency and live voice support still need testing.
 
 ## 4. Rules for the code
 

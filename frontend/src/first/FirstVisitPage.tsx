@@ -1,31 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { CallSarita } from '../call/CallSarita';
-import { useLanguage } from '../language/LanguageContext';
+import { LanguageMenu, useLanguage } from '../language/LanguageContext';
 import { getReady, hush, rememberVoice, say as sayAloud, voiceOn, type Spoken } from '../voice/narrator';
 import { mountFirstVisit } from './firstVisit';
 import { lines, type Line } from './script';
+import { firstVisitSpoken, firstVisitText } from './locale';
 
 const KEY = 'chartsense.first-visit';
 export const firstVisitDone = () => { try { return localStorage.getItem(KEY) === 'done'; } catch { return false; } };
 export const markFirstVisitDone = () => { try { localStorage.setItem(KEY, 'done'); } catch { /* it is simply offered again */ } };
 
-/** Hinglish unless the learner picked a language. English is the source for every other language. */
+/** Use the selected language; offer Roman-script Hinglish separately from Hindi. */
 export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): void }) {
-  const { t, language, chosen } = useLanguage();
-  const [hinglish, setHinglish] = useState(() => language.code === 'hi-IN' || (!chosen && language.code === 'en-IN'));
+  const { t, language } = useLanguage();
+  const [preferHinglish, setPreferHinglish] = useState(false);
+  const hinglish = language.code === 'hi-IN' && preferHinglish;
   const root = useRef<HTMLElement>(null);
   const visit = useRef<ReturnType<typeof mountFirstVisit> | null>(null);
   const text = useRef((line: Line) => line[1]);
-  text.current = ([h, e]) => (hinglish ? h : t(e));
+  text.current = (line) => firstVisitText(line, language.code, hinglish, t);
   const say = (h: string, e: string) => text.current([h, e]);
   const [voice, setVoice] = useState(voiceOn);
   const [silent, setSilent] = useState(false);
   /** Nothing yet if the translation has not arrived: she would read English with the wrong accent. */
-  const spoken = ([, e, s]: Line): Spoken | null => hinglish ? (s ? { text: s, lang: 'hi-IN' } : null)
-    : language.code === 'en-IN' ? { text: e, lang: 'en-IN' } : t(e) === e ? null : { text: t(e), lang: language.code };
+  const spoken = (line: Line): Spoken | null => firstVisitSpoken(line, language.code, t);
   const speak = useRef<(line: Line) => Promise<unknown>>(async () => {});
   speak.current = async (line) => {
-    const s = voice && (hinglish || language.voice) ? spoken(line) : null;
+    const s = voice ? spoken(line) : null;
     if (!s) { hush(); return; }
     setSilent(!(await sayAloud(s)));
   };
@@ -39,11 +40,11 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
     document.addEventListener('visibilitychange', away);
     return () => { document.removeEventListener('visibilitychange', away); v.destroy(); visit.current = null; };
   }, []);
-  useEffect(() => { visit.current?.refresh(); }, [hinglish, t]);
-  const saying = `${voice}|${hinglish}|${language.code}|${hinglish || language.code === 'en-IN' || t(lines.price[1]) !== lines.price[1]}`;
+  useEffect(() => { visit.current?.refresh(); }, [hinglish, language.code, t]);
+  const saying = `${voice}|${hinglish}|${language.code}|${!!spoken(lines.price)}`;
   const said = useRef(saying);
   useEffect(() => { if (said.current !== saying) { said.current = saying; visit.current?.repeat(); } }, [saying]);
-  useEffect(() => (voice && (hinglish || language.code === 'en-IN') ? getReady(Object.values(lines).flatMap((l) => spoken(l) ?? [])) : undefined), [voice, hinglish, language.code]);
+  useEffect(() => (voice && (language.code === 'hi-IN' || language.code === 'en-IN') ? getReady(Object.values(lines).flatMap((l) => spoken(l) ?? [])) : undefined), [voice, hinglish, language.code]);
 
   return (
     <main className="first-visit" ref={root}>
@@ -62,7 +63,7 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
         <button className="grip" id="stopGrip" hidden role="slider" aria-label={t('Stop loss price')} aria-valuemin={93} aria-valuemax={103}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5-5 5 5M5 12l5 5 5-5" /></svg></button>
       </div>
       <section className="fv-talk" aria-label="Sarita">
-        <div id="words" title={t('Tap to skip ahead')}><p className="fv-who">Sarita</p><p id="prev" /><p id="line" aria-live={voice ? 'off' : 'polite'} /></div>
+        <div id="words" title={t('Tap to skip ahead')}><p className="fv-who">Sarita</p><p id="prev" dir="auto" /><p id="line" dir="auto" aria-live="polite" /></div>
         <div id="act" />
       </section>
       <footer className="fv-foot"><span>{say('Banaya hua data. Asli company nahi.', 'Made-up data. Not a real company.')}</span>
@@ -71,7 +72,8 @@ export function FirstVisit({ onLeave, onNext }: { onLeave(): void; onNext(): voi
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" />{voice ? <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.3 5.2a7 7 0 0 1 0 9.6" /> : <path d="m13.5 8 4 4m0-4-4 4" />}</svg>
             {silent && voice ? say('Awaaz nahi mili', 'No voice here') : voice ? say('Awaaz chalu', 'Voice on') : say('Awaaz band', 'Voice off')}
           </button>
-          <button onClick={() => setHinglish(!hinglish)}>{hinglish ? language.own : 'Hinglish'}</button>
+          {language.code === 'hi-IN' && <button aria-pressed={hinglish} onClick={() => setPreferHinglish(!hinglish)}>{hinglish ? 'हिन्दी' : 'Hinglish'}</button>}
+          <LanguageMenu />
         </span>
       </footer>
     </main>

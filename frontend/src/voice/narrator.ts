@@ -1,4 +1,5 @@
 import { speak } from '../api';
+import { languages } from '../language/languages';
 
 /** What to say, written the way it should be pronounced. */
 export interface Spoken { text: string; lang: string }
@@ -19,8 +20,9 @@ if (speak && player && typeof document !== 'undefined') {
 }
 
 const sounds = new Map<string, Promise<Blob>>();
-/** After one failure stay with the device's voice, so she does not change voice halfway through. */
-let sarvam = !!speak;
+/** Unsupported narration locales should go directly to the device voice, not poison other languages. */
+const failedLanguages = new Set<string>();
+const canUseSarvam = (lang: string) => Boolean(speak && languages.some(l => l.code === lang && l.voice) && !failedLanguages.has(lang));
 function sound(s: Spoken): Promise<Blob> {
   const key = `${s.lang}|${s.text}`;
   let p = sounds.get(key);
@@ -61,9 +63,9 @@ export async function say(s: Spoken): Promise<boolean> {
   hush();
   const mine = turn;
   const over = (longest: number) => new Promise<void>((ok) => { const t = setTimeout(ok, longest); finish = () => { clearTimeout(t); ok(); }; });
-  if (sarvam && player) {
+  if (canUseSarvam(s.lang) && player) {
     let blob: Blob | void = undefined;
-    try { blob = await Promise.race([sound(s), wait(7000)]); } catch { sarvam = false; }
+    try { blob = await Promise.race([sound(s), wait(7000)]); } catch { failedLanguages.add(s.lang); }
     if (mine !== turn) return true;
     if (blob) {
       const url = URL.createObjectURL(blob);
@@ -74,9 +76,9 @@ export async function say(s: Spoken): Promise<boolean> {
         await player.play();
         await done;
         return true;
-      } catch { return mine !== turn; } finally { URL.revokeObjectURL(url); }
+      } catch { finish?.(); if (mine !== turn) return true; } finally { URL.revokeObjectURL(url); }
     }
-    if (sarvam) return false; // Slow, not broken: the words are on screen, so carry on.
+    // A slow or unavailable provider must not prevent device narration.
   }
   const voice = await deviceVoice(s.lang);
   if (mine !== turn) return true;
@@ -95,9 +97,9 @@ export async function say(s: Spoken): Promise<boolean> {
 
 /** Fetches lines before they are needed, two at a time, so she speaks as the chart moves. */
 export function getReady(lines: Spoken[]): () => void {
-  let stop = !sarvam;
-  const left = [...lines];
-  const work = async () => { while (!stop && sarvam && left.length) { try { await sound(left.shift()!); } catch { sarvam = false; } } };
+  let stop = !speak;
+  const left = lines.filter(s => canUseSarvam(s.lang));
+  const work = async () => { while (!stop && left.length) { const s = left.shift()!; if (!canUseSarvam(s.lang)) continue; try { await sound(s); } catch { failedLanguages.add(s.lang); } } };
   void work(); void work();
   return () => { stop = true; };
 }

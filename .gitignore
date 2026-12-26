@@ -240,3 +240,6 @@ node_modules/
 
 # Sarvam translation cache
 backend/.cache/
+
+# Agent worktrees
+.claude/worktrees/

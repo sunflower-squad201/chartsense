@@ -32,6 +32,11 @@ if context.is_offline_mode():
     configure(dialect_name="postgresql", literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
+elif context.config.attributes.get("connection") is not None:
+    # Tests pass a connection to a throwaway local database; DATABASE_URL is not read.
+    configure(connection=context.config.attributes["connection"])
+    with context.begin_transaction():
+        context.run_migrations()
 else:
     with get_engine().connect() as connection:
         configure(connection=connection)

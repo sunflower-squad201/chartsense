@@ -17,7 +17,7 @@ export interface AttemptFacts {
   reason: string;
 }
 
-/** A reason counts when it has at least two words or eight letters: "it bounced twice" yes, "ok" no. */
+/** Presence check only. This cannot establish meaning or correctness in any language. */
 export const statedReason = (reason: string) => {
   const r = reason.trim();
   return r.split(/\s+/u).filter(Boolean).length >= 2 || [...r].length >= 8;
@@ -28,18 +28,20 @@ export function assess({ lesson, stance, lineGrounded, reason }: AttemptFacts): 
   switch (lesson) {
     // The honest answer to a messy chart is "I can't tell" (stance `unsure`). A direction is a guess.
     case 'insufficient-evidence':
-      return stance === 'unsure' ? 'sound' : why ? 'partial' : 'unsupported';
+      return stance === 'unsure' || why ? 'partial' : 'unsupported';
     // Naming a confirmation to wait for (either kind of day) is the skill; "act now" (`unsure`) is not.
     case 'waiting':
       if (stance === 'unsure') return 'unsupported';
-      return lineGrounded === false ? 'partial' : 'sound';
+      return 'partial';
     // The first chart has no prediction step; it is never assessed this way.
     case 'first':
       return 'partial';
     // Line lessons: a line where price turned before, plus a stated reason.
     default:
       if (stance === 'unsure') return lineGrounded ? 'partial' : 'unsupported';
-      if (lineGrounded && why) return 'sound';
+      // A grounded line and nonempty text are evidence of practice, not proof of reasoning.
+      // Only a future independent assessment with a validated rubric may award 'sound'.
+      if (lineGrounded && why) return 'partial';
       if (lineGrounded || why) return 'partial';
       return 'unsupported';
   }

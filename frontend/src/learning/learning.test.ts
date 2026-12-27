@@ -8,9 +8,9 @@ const memory = () => { const m = new Map<string, string>(); return { m, getItem:
 const res = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
 
 describe('assessment rules (section 7), independent of the ending', () => {
-  it('needs a grounded line and a stated reason in line lessons', () => {
+  it('does not mistake grounded lines and arbitrary text for independent assessment', () => {
     for (const lesson of ['support-resistance', 'role-reversal', 'failed-breakout'] as const) {
-      expect(assess({ lesson, stance: 'holds', lineGrounded: true, reason: 'it bounced twice here' })).toBe('sound');
+      expect(assess({ lesson, stance: 'holds', lineGrounded: true, reason: 'it bounced twice here' })).toBe('partial');
       expect(assess({ lesson, stance: 'breaks', lineGrounded: true, reason: '' })).toBe('partial');
       expect(assess({ lesson, stance: 'holds', lineGrounded: false, reason: 'it bounced twice here' })).toBe('partial');
       expect(assess({ lesson, stance: 'holds', lineGrounded: false, reason: '' })).toBe('unsupported');
@@ -18,15 +18,19 @@ describe('assessment rules (section 7), independent of the ending', () => {
     }
   });
   it('rewards "not enough to tell" on the messy chart', () => {
-    expect(assess({ lesson: 'insufficient-evidence', stance: 'unsure', lineGrounded: null, reason: '' })).toBe('sound');
+    expect(assess({ lesson: 'insufficient-evidence', stance: 'unsure', lineGrounded: null, reason: '' })).toBe('partial');
     expect(assess({ lesson: 'insufficient-evidence', stance: 'holds', lineGrounded: null, reason: '' })).toBe('unsupported');
     expect(assess({ lesson: 'insufficient-evidence', stance: 'breaks', lineGrounded: null, reason: 'it went down a lot' })).toBe('partial');
   });
   it('rewards choosing to wait, not acting now', () => {
-    expect(assess({ lesson: 'waiting', stance: 'breaks', lineGrounded: true, reason: '' })).toBe('sound');
-    expect(assess({ lesson: 'waiting', stance: 'holds', lineGrounded: true, reason: '' })).toBe('sound');
+    expect(assess({ lesson: 'waiting', stance: 'breaks', lineGrounded: true, reason: '' })).toBe('partial');
+    expect(assess({ lesson: 'waiting', stance: 'holds', lineGrounded: true, reason: '' })).toBe('partial');
     expect(assess({ lesson: 'waiting', stance: 'breaks', lineGrounded: false, reason: '' })).toBe('partial');
     expect(assess({ lesson: 'waiting', stance: 'unsure', lineGrounded: true, reason: 'act now' })).toBe('unsupported');
+  });
+  it('never rewards unrelated text with a sound assessment', () => {
+    expect(assess({ lesson: 'support-resistance', stance: 'holds', lineGrounded: true, reason: 'purple elephant' })).toBe('partial');
+    expect(assess({ lesson: 'waiting', stance: 'holds', lineGrounded: true, reason: '' })).toBe('partial');
   });
   it('counts a reason by words or length, in any script', () => {
     expect(statedReason('ok')).toBe(false);

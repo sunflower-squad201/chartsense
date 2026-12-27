@@ -92,7 +92,7 @@ function Shell() {
   }, [auth.session]);
   const gateDialog = gate && auth.client && !auth.session ? (
     <AccountDialog key="gate" session={null} client={auth.client} recovery={false} onRecovered={() => {}} onProgressChanged={() => {}}
-      onClose={() => { writePending(null); setGate(null); }} gate />
+      onClose={() => { writePending(null); setGate(null); }} />
   ) : null;
   return <LearningNavProvider value={nav}>{screen()}{gateDialog}</LearningNavProvider>;
 
@@ -100,11 +100,11 @@ function Shell() {
   if (firstVisit) return <FirstVisit onLeave={() => setFirstVisit(false)} onNext={() => { setFirstVisit(false); setRunning('support-resistance'); }} />;
   if (viewMarket) return <MarketWorkspace onLeave={() => setViewMarket(false)} />;
   if (welcome) {
-    const go = (intent: Intent) => () => requireAccount(intent);
+    const go = (intent: Intent) => () => runIntent(intent);
     const next = !firstVisitDone() ? { label: 'Start with one day', go: go('start') }
       : missions?.some((x) => x.playable && !lessonDone(x.id)) ? { label: 'Go to your next lesson', go: go('start') } : undefined;
     return <Welcome start={next} onLessons={go('lessons')} onAsk={go('ask')} onMarket={go('market')} onHome={go('home')}
-      onAccount={auth.client && !auth.session ? go('stay') : undefined}
+      onAccount={auth.client && !auth.session ? () => requireAccount('stay') : undefined}
       account={auth.session ? <AccountControl onProgressChanged={() => refreshProgress((v) => v + 1)} /> : undefined} />;
   }
   if (!missions) return (

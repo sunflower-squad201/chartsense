@@ -20,7 +20,7 @@ Baseline: frontend 153 tests; backend 157 passed, 9 skipped out of 166; existing
 | P1 | Lesson phases appear scripted even with Sarvam present | Client mock API owns catalog/tutorial sequences. Dynamic free questions call model; errors may silently fall back to scripted answers | Preserve legacy lessons; new lab uses user-driven requests and discloses provider failure. No full agent loop replacement yet. |
 | P1 | Sarita phone capability present, browser/outbound/webhook not locally configured | Deployment secrets and verified public endpoints absent/unconfirmed | Configure from Sarvam console, then verify real browser/phone calls and call summaries; no provider success claim. |
 | P1 | Webhook event is claimed then summary is written separately | Separate transaction boundaries; failure may lose callback | Make atomic or retryable with idempotent write, add failure/retry tests. |
-| P1 | Compact mobile controls can collide | Dense toolbar and fixed layout | Wrap existing market controls and stack new twin charts; viewport check required. |
+| P1 | Compact mobile controls can collide | Dense toolbar and fixed layout | Wrapped controls and stacked charts; 375×812 browser verification passed for welcome, market toolbar, replay controls and twins. Other widths/languages remain unverified. |
 | P2 | Production bundle large (~839 kB baseline, before gzip) | SDK and chart bundle; code split not yet optimized | Measure and defer unused routes after core journey stabilized. |
 | P2 | Market data source entitlement unconfirmed | Data availability and licensing are separate | Strict CSV provenance and permission attestation. Use only historical CSV with independently confirmed rights. |
 
@@ -31,7 +31,7 @@ Baseline: frontend 153 tests; backend 157 passed, 9 skipped out of 166; existing
 3. Scan repeated local price highs and subsequent breakout using ATR-scaled tolerance. Observation and future outcome windows are distinct; the outcome is labeled from actual rows in the fixture, not a model's prediction.
 4. Compare normalized observable candle geometry using RMS distance. Require non-overlapping observation+outcome windows and contrasting observed outcomes. Candidate/pair counts and CLI input are bounded.
 5. Compose a scenario from a vetted plan; optional model adapter can select a plan and evidence indices. Validate all boundaries and evidence; historical scenarios need explicit expert review. No external model has been invoked in this run. Keep private review records apart from learner views. The UI uses a synthetic preview explicitly pending review.
-6. Guest opens Market Twins, sees two charts, checks an uncertainty concept, uncovers one candle at a time or all remaining. User may ask Sarita about a selected chart (existing conversational provider, only visible rows passed); provider errors are visible. The concept check is deterministic and **not** an independent learner assessment.
+6. Guest opens Market Twins, sees two charts, checks an uncertainty concept, uncovers one candle at a time or all remaining. User may ask Sarita about a selected chart (existing conversational provider, server reconstructs only visible rows; browser-supplied candles are rejected); provider errors are visible. The concept check is deterministic and **not** an independent learner assessment.
 
 Reproduce:
 
@@ -68,9 +68,17 @@ Official documentation reviewed (27 Dec 2026):
 - [Document AI](https://docs.sarvam.ai/doc-ai/getting-started/overview): parsing and extraction of authorized learning documents. Defer until scenario pipeline is validated; treat extracted text as untrusted input and retain references.
 - [Documentation index](https://docs.sarvam.ai/llms.txt): official endpoint/model reference. Language coverage varies by product; do not promise all 23 for voice or Prism without testing.
 
+## End-of-session verification
+
+- Backend: 183 tests total, 174 passed, 9 skipped. Frontend: all 159 passed, typecheck and production build passed. Bundle warning remains (~846 kB main JS).
+- Local frontend `http://127.0.0.1:5181/` proxied to new FastAPI process at port 8002; live HTTP returned two 41-candle initial views with 12 hidden each. No provider call was made.
+- In-app browser: opened Market Twins as guest, selected an observation, checked deterministic feedback, and clicked Reveal one candle. Both previews advanced from 12 to 11 hidden candles.
+- Actual 375×812 viewport: document width and scroll width both 375 CSS px on welcome, Market Twins and legacy market workspace. Welcome buttons had 44px height and separated x-ranges. Twins charts stacked at 351px wide; three replay action buttons stacked at 317×46px. Legacy market toolbar had 44px controls; replay buttons occupy two separate 158.5px cells and a 325px full-width row; one-candle replay reduced hidden count from 178 to 177. Other device widths and translated strings require further coverage.
+- Server-side contextual instructor route has tests with a mocked provider, rejects arbitrary candle fields and omits dates/outcome. Live Sarvam credentials, pricing quotas, voice and independent learning improvement were not verified.
+
 ## Next implementation (sequenced for submission)
 
-1. Test the guest journey in a small mobile viewport and desktop; fix any clipped controls. Confirm branch checks and deploy preview. Record one clean synthetic demo with the real state labels visible.
+1. Expand guest journey verification to additional phone widths, translated strings and desktop. Confirm branch checks and deploy preview. Record one clean synthetic demo with the real state labels visible.
 2. Provide one permission-confirmed CSV and metadata; run Scout and have a qualified reviewer approve/reject a candidate and pair. Build review metrics on a held-out sample. Do not use historical examples to claim predictive accuracy.
 3. Wire the structured educational plan selector to an approved Sarvam model with strict output schema, bounded requests and cost traces; if it fails, report failure or explicitly use deterministic practice mode.
 4. Add server-owned guest replay sessions, evidence references and event-driven instructor actions (`ask`, `hint`, `explain`, `silence`, `request_reveal`) with authorized tool execution. No automatic unsolicited speech. Validate provider output and evaluate leakage/relevance without live future data.

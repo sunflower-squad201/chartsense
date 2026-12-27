@@ -1,13 +1,15 @@
 # ChartSense
 
-**Live:** https://learnchartsense.vercel.app · **Welcome page:** https://learnchartsense.vercel.app/welcome
+**Existing production site:** https://learnchartsense.vercel.app · **Welcome page:** https://learnchartsense.vercel.app/welcome
+
+**Market Lab development:** `codex/market-lab-phase1` — synthetic-first, guest-first. See [the implementation and audit](docs/MARKET_LAB_PHASE1.md). The branch is not proof of a production deployment.
 
 ChartSense teaches complete beginners in India to read a price chart, in their own language. Sarita, an AI guide built on Sarvam, shows a move on the chart. The learner marks a level, makes a call, and then sees the hidden days play out. All prices are made up, so a wrong guess costs nothing.
 
 ## What is in it
 
 - **Welcome page.** It opens first in each new browser session, and at `/welcome`. From there a visitor can start a lesson, ask Sarita, or open the charts.
-- **Sign in with Google first.** When accounts are configured, every welcome choice asks the learner to sign in with Google (the only sign-in method), then continues to what they chose after the Google redirect.
+- **Learn as a guest.** Sign-in with Google is optional and only needed for account-level progress saving.
 - **Six playable lessons:**
   - Your first chart
   - The invisible ceiling (resistance)
@@ -20,6 +22,7 @@ ChartSense teaches complete beginners in India to read a price chart, in their o
 - **A home screen that works as a chat.** Ask Sarita anything about charts, in any Indian language, and get an answer plus a lesson to try. Saved chats stay in the sidebar.
 - **Sarita, on the phone.** **Call Sarita** shows the number with a QR code on computers. On phones it opens the dialler with the number filled in. She speaks 11 languages and switches between them automatically.
 - **23 interface languages.** In any language other than English, the original English appears in small text under each translated caption. A learner or helper can check it, and turn it off in the language menu.
+- **Market Twins (synthetic demo).** Compare two discovered CSV situations, make an observation, reveal subsequent candles and ask Sarita about the visible context. The fixture is engineered, not historical proof; no independent mastery score is claimed.
 - **Market workspace.**
   - 15m to 1D timeframes on a made-up market.
   - Horizontal line, trend line and zone tools.
@@ -73,7 +76,7 @@ FastAPI (backend/) ──► Sarvam APIs (chat, translate, Saaras, Bulbul, voice
 
 ## Run it locally
 
-1. Copy `.env.example` to `.env` and `frontend/.env.example` to `frontend/.env`, then fill in the values. You need at least `SARVAM_API_KEY`. Learner accounts also need the Supabase values. Never commit either file.
+1. Copy `.env.example` to `.env` and `frontend/.env.example` to `frontend/.env`, then fill in the values. Synthetic Market Twins and guest learning need neither a Sarvam key nor a database. Live AI uses `SARVAM_API_KEY`; learner accounts need the Supabase values. Never commit either file.
 2. Install the backend and start it. Keep this terminal open.
 
    ```sh

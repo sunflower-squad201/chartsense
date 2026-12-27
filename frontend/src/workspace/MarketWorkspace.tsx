@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { track } from '../analytics/track';
 import { askInstructor } from '../api';
 import { candlesForSarita, type View } from '../api/chartForSarita';
@@ -11,10 +11,10 @@ import { CallSarita } from '../call/CallSarita';
 import { Menu } from './Menu';
 import { PlanCard } from './PlanCard';
 import { SpokenField } from '../voice/SpokenField';
+import { activeDrawings, initialMarketNotes, marketNotesReducer } from './marketNotes';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: MarketSeries } | { kind: 'error'; message: string };
 type Panel = 'drawings' | 'ask';
-interface Turn { role: 'learner' | 'sense'; text: string }
 
 const svg = (d: ReactNode) => <svg viewBox="0 0 20 20" aria-hidden="true">{d}</svg>;
 const TOOLS: { id: Tool; name: string; key: string; icon: ReactNode }[] = [
@@ -47,7 +47,10 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
   const [timeframe, setTimeframe] = useState<MarketTimeframe>('15m');
   const [markets, setMarkets] = useState<Instrument[]>(KNOWN);
   const [market, setMarket] = useState(DEMO);
-  const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(DEMO.id));
+  const [notebook, dispatch] = useReducer(marketNotesReducer, DEMO.id, (id) => initialMarketNotes(loadDrawings(id)));
+  const { question, turns, asking, scope } = notebook;
+  const drawings = activeDrawings(notebook);
+  const setDrawings = (update: Drawing[] | ((items: Drawing[]) => Drawing[])) => dispatch({ type: 'drawings', scope, update });
   /** Practice: everything after this moment is hidden, on every timeframe. */
   const [cut, setCut] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -55,21 +58,20 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [panel, setPanel] = useState<Panel>('drawings');
   const [full, setFull] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [asking, setAsking] = useState(false);
   const view = useRef<View | null>(null);
   /** The timeframe to return to when a shorter one has no candles that old. */
   const before = useRef<MarketTimeframe>('15m');
   const notes = useRef<HTMLElement>(null);
   const nextId = useRef(nextDrawingId(drawings));
-  useEffect(() => { saveDrawings(market.id, drawings); }, [drawings, market.id]);
+  useEffect(() => { saveDrawings(market.id, notebook.saved); }, [notebook.saved, market.id]);
   useEffect(() => { void marketApi.instruments().then(setMarkets); }, []);
   function openMarket(next: Instrument) {
     if (next.id === market.id) return;
     const saved = loadDrawings(next.id);
     nextId.current = nextDrawingId(saved);
-    setMarket(next); setDrawings(saved); setSelectedId(null); setCut(null); setPlaying(false); setTurns([]);
+    view.current = null;
+    dispatch({ type: 'market', saved });
+    setMarket(next); setSelectedId(null); setCut(null); setPlaying(false); setTool('cursor');
     setState({ kind: 'loading' });
     track({ name: 'market_selected', instrument: next.id });
   }
@@ -91,15 +93,31 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
 
   const all = state.kind === 'ready' ? state.data.candles : [];
   const step = state.kind === 'ready' ? MARKET_TIMEFRAMES.find((t) => t.id === state.data.metadata.timeframe)!.seconds : tf.seconds;
-  /** Only candles that had ended by the cut. Nothing hidden reaches the chart or Sarita. */
+  /** Only candles that had ended by the cut reach the chart/Sarita. The full series is still in this browser. */
   const candles = useMemo(() => (cut === null ? all : all.filter((c) => c.timestamp + step <= cut)), [all, cut, step]);
   const hidden = all.length - candles.length;
   function practise() {
     if (all.length < 40) return;
     // Somewhere in the later part, so there is a past to read and a future to find out.
     const at = Math.floor(all.length * (0.55 + Math.random() * 0.3));
-    setCut(all[at].timestamp); setPlaying(false); setSelectedId(null);
+    dispatch({ type: 'practice' });
+    view.current = null;
+    setCut(all[at].timestamp); setPlaying(false); setSelectedId(null); setTool('cursor');
     track({ name: 'market_practice_started', instrument: market.id });
+  }
+  function finishPractice() {
+    dispatch({ type: 'finish' });
+    view.current = null;
+    setCut(null); setPlaying(false); setSelectedId(null); setTool('cursor');
+  }
+  function changeTimeframe(next: MarketTimeframe) {
+    if (next === timeframe) return;
+    dispatch({ type: 'timeframe' });
+    before.current = timeframe;
+    view.current = null;
+    setState({ kind: 'loading' });
+    setPlaying(false); setTimeframe(next);
+    track({ name: 'market_timeframe_changed', timeframe: next });
   }
   const forward = () => setCut((c) => (c === null ? c : Math.max(c, candles.length ? candles[candles.length - 1].timestamp + step : c) + step));
   useEffect(() => {
@@ -153,10 +171,11 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
   async function ask() {
     const q = question.trim();
     if (!q || asking || state.kind !== 'ready') return;
-    setQuestion('');
-    setTurns((t) => [...t, { role: 'learner', text: q }]);
-    if (!askInstructor) { setTurns((t) => [...t, { role: 'sense', text: 'Sarita needs the backend. Start FastAPI and try again.' }]); return; }
-    setAsking(true);
+    dispatch({ type: 'ask', scope, text: q });
+    if (!askInstructor) {
+      dispatch({ type: 'reply', scope, text: 'Sarita needs the backend. Start FastAPI and try again.' });
+      return;
+    }
     track({ name: 'market_ai_asked' });
     const daily = tf.seconds >= 86_400;
     const { rows, perRow } = candlesForSarita(candles, step, view.current, drawings);
@@ -175,13 +194,11 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
       days_uncovered_since_call: 0,
     };
     try {
-      setTurns((t) => [...t, { role: 'sense', text: '' }]);
       const reply = await askInstructor(q, context);
-      setTurns((t) => [...t.slice(0, -1), { role: 'sense', text: reply }]);
+      dispatch({ type: 'reply', scope, text: reply });
     } catch {
-      setTurns((t) => [...t.slice(0, -1), { role: 'sense', text: 'That did not go through. Try again in a moment.' }]);
+      dispatch({ type: 'reply', scope, text: 'That did not go through. Try again in a moment.' });
     }
-    setAsking(false);
   }
 
   const metadata = state.kind === 'ready' ? state.data.metadata : undefined;
@@ -205,7 +222,7 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
         {state.kind === 'ready' && all.length > 0 && candles.length === 0 && (
           <div role="status" className="market-message">
             <p>We do not have {tf.label} candles from that far back. Your practice spot is still there.</p>
-            <button className="main" onClick={() => setTimeframe(before.current)}>Back to {MARKET_TIMEFRAMES.find((t) => t.id === before.current)!.label}</button>
+            <button className="main" onClick={() => changeTimeframe(before.current)}>Back to {MARKET_TIMEFRAMES.find((t) => t.id === before.current)!.label}</button>
           </div>
         )}
         {state.kind === 'ready' && candles.length > 0 && metadata && (
@@ -219,7 +236,7 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
                 <div className="timeframes" role="radiogroup" aria-label="Timeframe">
                   {MARKET_TIMEFRAMES.map((t) => (
                     <button key={t.id} role="radio" aria-checked={t.id === timeframe} title={t.name}
-                      onClick={() => { if (t.id !== timeframe) { before.current = timeframe; setPlaying(false); setTimeframe(t.id); track({ name: 'market_timeframe_changed', timeframe: t.id }); } }}>{t.label}</button>
+                      onClick={() => changeTimeframe(t.id)}>{t.label}</button>
                   ))}
                 </div>
                 {cut === null && <button className="practise" onClick={practise}>Test yourself</button>}
@@ -237,19 +254,19 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
                   <button className="chart-icon" aria-label="Remove all drawings" title="Remove all drawings" disabled={!drawings.length} onClick={() => { setDrawings([]); setSelectedId(null); }}>{icons.clear}</button>
                 </div>
                 <div className="market-chart-area" onPointerDown={() => { if (tool === 'cursor') setSelectedId(null); }}>
-                  <CandleChart candles={candles} step={step} drawings={drawings} tool={tool} selectedId={selectedId} onAdd={add} onSelect={setSelectedId}
+                  <CandleChart key={scope} candles={candles} step={step} drawings={drawings} tool={tool} selectedId={selectedId} onAdd={add} onSelect={setSelectedId}
                     onChange={(d) => setDrawings((all) => all.map((x) => (x.id === d.id ? d : x)))} onView={(from, to) => { view.current = { from, to }; }} />
                   {tool !== 'cursor' && <p className="tool-hint">{tool === 'horizontal_line' ? 'Click a price to draw a line.' : tool === 'plan' ? 'Press where you would get in, drag to your stop loss.' : 'Drag across the chart, or tap two points.'} Esc to cancel.</p>}
                 </div>
               </div>
               {cut !== null && (
                 <div className="practice" role="group" aria-label="Practice">
-                  <p>{hidden ? <><b>{hidden} candles are hidden.</b> Mark what matters, decide what you expect, then play.</> : <><b>That is everything.</b> Did it do what you expected?</>}</p>
+                  <p>{hidden ? <><b>{hidden} candles are hidden.</b> Mark what matters, decide what you expect, then play.</> : <><b>That is everything.</b> Did it do what you expected?</>} Visual practice only, not a blind assessment.</p>
                   {hidden > 0 ? <>
                     <button className="second" onClick={() => { setPlaying(false); forward(); }}>One candle</button>
                     <button className="main" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
                   </> : <button className="main" onClick={practise}>Try another spot</button>}
-                  <button className="tool" onClick={() => { setCut(null); setPlaying(false); }}>{hidden ? 'Show everything' : 'Finish'}</button>
+                  <button className="tool" onClick={finishPractice}>{hidden ? 'Show everything' : 'Finish'}</button>
                 </div>
               )}
               <footer className="market-source">
@@ -286,7 +303,7 @@ export function MarketWorkspace({ onLeave }: { onLeave(): void }) {
                       ? <p key={i} className="ask-me" dir="auto">{t.text}</p>
                       : <p key={i} className={`ask-sense${t.text ? '' : ' thinking'}`} dir="auto">{t.text || 'Sarita is thinking…'}</p>)}
                   </div>
-                  <SpokenField id="market-question" label="Your question" rows={2} value={question} onChange={setQuestion} onSubmit={() => void ask()}
+                  <SpokenField key={scope} id="market-question" label="Your question" rows={2} value={question} onChange={(text) => dispatch({ type: 'question', scope, text })} onSubmit={() => void ask()}
                     placeholder={drawings.length ? 'Is my line in a sensible place?' : 'Where does price keep turning?'} />
                   <button className="main" disabled={asking || !question.trim()} onClick={() => void ask()}>Ask</button>
                   <CallSarita from="market" look="text" about="I am practising on a chart in ChartSense, and I want help reading it." />

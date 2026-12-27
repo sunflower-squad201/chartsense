@@ -8,7 +8,7 @@ import type { Step } from './Lessons';
 import { useDictation } from '../voice/useVoice';
 import { useChats, type ChatMessage } from './chats';
 
-interface Props { missions: Mission[]; picker: ReactNode; onStart(id: MissionId): void; onOpenMarket(): void; onOpenLessons(): void; onOpenGuide(): void; path: Step[]; /** Came here to ask: put the cursor in the box. */ asking: boolean; onAsked(): void; onProgressChanged(): void }
+interface Props { missions: Mission[]; picker: ReactNode; onStart(id: MissionId): void; onOpenMarket(): void; onOpenLab(): void; onOpenLessons(): void; onOpenGuide(): void; path: Step[]; /** Came here to ask: put the cursor in the box. */ asking: boolean; onAsked(): void; onProgressChanged(): void }
 
 const STARTERS = ['What is a candle?', 'Why does price keep stopping at the same level?', 'How do I know when a trend is changing?'];
 const wide = (px: number) => typeof window !== 'undefined' && window.matchMedia?.(`(min-width: ${px}px)`).matches;
@@ -24,7 +24,7 @@ const Icon = {
   play: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>,
 };
 
-export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, onOpenGuide, path, asking, onAsked, onProgressChanged }: Props) {
+export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLab, onOpenLessons, onOpenGuide, path, asking, onAsked, onProgressChanged }: Props) {
   const { t, language, heard } = useLanguage();
   const chats = useChats();
   const [text, setText] = useState('');
@@ -123,6 +123,7 @@ export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, 
             <button className="side-item" onClick={() => { chats.startNew(); closeOnNarrow(900, () => setRailOpen(false)); }}>{Icon.plus}{t('New chat')}</button>
             <button className="side-item" onClick={onOpenLessons}>{Icon.lessons}{t('Lessons')}</button>
             <button className="side-item" onClick={onOpenMarket}>{Icon.chart}{t('Market workspace')}</button>
+            <button className="side-item" onClick={onOpenLab}>{Icon.chart}Market Twins</button>
             <button className="side-item" onClick={onOpenGuide}>{Icon.guide}{t('How it works')}</button>
           </nav>
           <p className="side-label">{t('Recent')}</p>
@@ -163,6 +164,7 @@ export function Entry({ missions, picker, onStart, onOpenMarket, onOpenLessons, 
                   <h2>{t('New to charts? Start with one day.')}</h2>
                   <p className="sub">{t('Sarita shows you, you try it. A few minutes, nothing to know first.')}</p>
                   <button className="main big start" onClick={path[0].go}>{Icon.play}{t('Start')}</button>
+                  <button className="second" onClick={onOpenLab}>Explore Market Twins</button>
                   <p className="or">{t('Or ask anything')}</p>
                   {composer}
                 </>

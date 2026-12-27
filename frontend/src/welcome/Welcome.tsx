@@ -27,6 +27,7 @@ interface Props {
   onLessons(): void;
   onAsk(): void;
   onMarket(): void;
+  onLab(): void;
   onHome(): void;
   /** Accounts are configured and nobody is signed in: show Log in / Sign up. */
   onAccount?(): void;
@@ -35,7 +36,7 @@ interface Props {
 }
 
 /** One screen, not a slideshow: what is here, when each part is useful, and one place to begin. */
-export function Welcome({ start, onLessons, onAsk, onMarket, onHome, onAccount, account }: Props) {
+export function Welcome({ start, onLessons, onAsk, onMarket, onLab, onHome, onAccount, account }: Props) {
   const { t } = useLanguage();
   const [firstTime] = useState(() => !welcomeSeen());
   useEffect(() => { markSeen(); track({ name: 'welcome_shown' }); }, []);
@@ -78,6 +79,7 @@ export function Welcome({ start, onLessons, onAsk, onMarket, onHome, onAccount, 
           </li>
         ))}
       </ul>
+      <section className="lab-entry"><button className="second" onClick={onLab}>Explore Market Twins · synthetic demo</button></section>
       <Room />
     </main>
   );

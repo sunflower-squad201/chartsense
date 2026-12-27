@@ -9,6 +9,7 @@ import { lessonDone } from './workspace/useSession';
 import { lessonPath, Lessons } from './entry/Lessons';
 import { LookPicker, useLook } from './look';
 import { Workspace } from './workspace/Workspace';
+import { MarketLab } from './lab/MarketLab';
 import { MarketWorkspace } from './workspace/MarketWorkspace';
 import { LearningNavProvider, type LearningNav, type OpenHow } from './learning/navigation';
 import type { SessionSource } from './learning/sessions';
@@ -32,6 +33,8 @@ function Shell() {
   const [how, setHow] = useState<OpenHow>({ source: 'home' });
   const setRunning = (id: MissionId | null, from: OpenHow = { source: 'home' }) => { setHow(from); setRunningRaw(id); };
   const [viewMarket, setViewMarket] = useState(false);
+  const [viewLab, setViewLab] = useState(false);
+  const openLab = () => setViewLab(true);
   const [viewLessons, setViewLessons] = useState(false);
   const [firstVisit, setFirstVisit] = useState(false);
   const [look, setLook] = useLook();
@@ -75,7 +78,7 @@ function Shell() {
       else { const m = missions?.find((x) => x.playable && !lessonDone(x.id)); if (m) setRunning(m.id); }
     }
   }
-  /** With accounts configured, the welcome page asks the learner to log in or sign up first. */
+  /** Sign in only when a learner explicitly asks to use an account. */
   function requireAccount(intent: Intent) {
     if (!auth.client || auth.session) { runIntent(intent); return; }
     writePending(intent);
@@ -98,12 +101,13 @@ function Shell() {
 
   function screen() {
   if (firstVisit) return <FirstVisit onLeave={() => setFirstVisit(false)} onNext={() => { setFirstVisit(false); setRunning('support-resistance'); }} />;
+  if (viewLab) return <MarketLab onLeave={() => setViewLab(false)} />;
   if (viewMarket) return <MarketWorkspace onLeave={() => setViewMarket(false)} />;
   if (welcome) {
     const go = (intent: Intent) => () => runIntent(intent);
     const next = !firstVisitDone() ? { label: 'Start with one day', go: go('start') }
       : missions?.some((x) => x.playable && !lessonDone(x.id)) ? { label: 'Go to your next lesson', go: go('start') } : undefined;
-    return <Welcome start={next} onLessons={go('lessons')} onAsk={go('ask')} onMarket={go('market')} onHome={go('home')}
+    return <Welcome start={next} onLessons={go('lessons')} onAsk={go('ask')} onMarket={go('market')} onLab={openLab} onHome={go('home')}
       onAccount={auth.client && !auth.session ? () => requireAccount('stay') : undefined}
       account={auth.session ? <AccountControl onProgressChanged={() => refreshProgress((v) => v + 1)} /> : undefined} />;
   }
@@ -119,6 +123,6 @@ function Shell() {
   if (!mission && viewLessons) return <Lessons path={path} onLeave={() => setViewLessons(false)} />;
   return mission
     ? <Workspace key={`${mission.id}:${how.recommendationId ?? ''}`} mission={mission} source={how.source} recommendationId={how.recommendationId} onLeave={() => setRunning(null)} />
-    : <Entry missions={missions} picker={picker} onOpenMarket={openMarket} onOpenLessons={() => setViewLessons(true)} path={path} onStart={setRunning} asking={asking} onAsked={() => setAsking(false)} onOpenGuide={() => setWelcome(true)} onProgressChanged={() => refreshProgress((v) => v + 1)} />;
+    : <Entry missions={missions} picker={picker} onOpenMarket={openMarket} onOpenLab={openLab} onOpenLessons={() => setViewLessons(true)} path={path} onStart={setRunning} asking={asking} onAsked={() => setAsking(false)} onOpenGuide={() => setWelcome(true)} onProgressChanged={() => refreshProgress((v) => v + 1)} />;
   }
 }

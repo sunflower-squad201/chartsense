@@ -13,6 +13,7 @@ from .analytics_store import router as analytics_router
 from .auth import router as auth_router
 from .progress import router as progress_router
 from .market_api import router as market_router
+from .lab_routes import router as lab_router
 from .sarita_routes import router as sarita_router
 from .sarita_voice import router as sarita_voice_router
 from .guest import router as guest_router
@@ -36,6 +37,7 @@ async def storage_unavailable(request: Request, exc: SQLAlchemyError):
     return JSONResponse({"detail": {"code": "storage_unavailable"}}, status_code=503, headers={"Cache-Control": "no-store"})
 
 app.include_router(market_router)
+app.include_router(lab_router)
 app.include_router(sarita_router)
 app.include_router(sarita_voice_router)
 app.include_router(guest_router)

@@ -106,3 +106,20 @@ class ScenarioArchitectTests(TestCase):
                 draft_scenario(dataset, bad)
         with self.assertRaises(ValueError):
             validate_scenario(dataset, replace(draft, scenario_id="tampered"))
+
+    def test_hidden_outcome_change_does_not_change_initial_projection(self):
+        dataset, candidate = self.dataset, self.candidate
+        # Deliberately perturb only hidden synthetic candles for leakage testing.
+        # This is not a published alternative ending or historical data.
+        rows = list(dataset.series.candles)
+        for i in range(candidate.observation_end + 1, candidate.outcome_end + 1):
+            value = candidate.zone_high + 4
+            rows[i] = rows[i].model_copy(update={"open": value, "high": value + 1, "low": value - 1, "close": value})
+        modified = replace(dataset, series=dataset.series.model_copy(update={"candles": tuple(rows)}), sha256="test-altered-hash")
+        modified_candidate = next(c for c in discover(modified) if c.id == candidate.id)
+        self.assertNotEqual(candidate.outcome, modified_candidate.outcome)
+        original = draft_scenario(dataset, candidate)
+        altered = draft_scenario(modified, modified_candidate)
+        self.assertEqual(original.scenario_id, altered.scenario_id)
+        self.assertEqual(learner_view(dataset, original, synthetic_demo=True), learner_view(modified, altered, synthetic_demo=True))
+        self.assertEqual(instructor_context(dataset, original, synthetic_demo=True), instructor_context(modified, altered, synthetic_demo=True))
